@@ -7,23 +7,17 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <header>
-      <h1>A-Two-View</h1>
-      <nav aria-label="App">
-        <button id="dashboard" type="button">Open official dashboard</button>
-        <button id="keys" type="button">API keys</button>
-        <label>UI <select id="pack"></select></label>
+    <header class="app-bar">
+      <a class="brand" href="#/"><strong>A-Two-View <span class="wide">Station Dashboard</span></strong></a>
+      <nav class="trail" aria-label="App">
+        <button id="dashboard" class="btn btn-sm ghost-primary" type="button">Official dashboard</button>
+        <button id="keys" class="btn btn-sm ghost-primary" type="button">API keys</button>
+        <label>Key <select id="credential" class="select"></select></label>
+        <label>UI <select id="pack" class="select"></select></label>
       </nav>
     </header>
-    <main>
-      <p class="notice">
-        Placeholder layout. This pack will mirror the official A2 dashboard once its pages
-        have been captured.
-      </p>
-      <h2>Fleets</h2>
-      <p id="status" role="status"></p>
-      <ul id="fleets"></ul>
-    </main>
+    <nav id="tabs" class="tabs" aria-label="Fleet" hidden></nav>
+    <main id="page"></main>
     <script src="main.js"></script>
   </body>
 </html>

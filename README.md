@@ -4,8 +4,9 @@ A Rust desktop client for **Orion Drift (A2)** fleets and stations: a faster, fa
 customizable alternative to the official dashboard. Successor to
 [fleetview](https://github.com/FairyVR/fleetview).
 
-> **Status: app shell.** The window, key storage, API calls and UI switching work. The
-> default UI is a placeholder until the official dashboard's design has been captured.
+> **Status: early.** The window, key storage, API calls and UI switching work. The default
+> UI has the official dashboard's look, the fleet picker and the stations table; the other
+> pages are not built yet.
 
 ## How it works
 
