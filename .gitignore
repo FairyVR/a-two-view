@@ -1,0 +1,17 @@
+/target
+
+# Secrets must never be committed
+.env
+.env.*
+!.env.example
+*.secret
+secrets/
+od-key.txt
+
+# Obsidian per-machine state
+vault/.obsidian/workspace*.json
+vault/.obsidian/graph.json
+vault/.obsidian/cache
+vault/.trash/
+
+.claude/

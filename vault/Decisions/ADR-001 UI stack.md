@@ -1,0 +1,46 @@
+# ADR-001 UI stack: Tauri 2 with swappable UI packs
+
+- **Date**: 2026-11-11
+- **Status**: accepted
+
+## Context
+
+What the owner asked for ([[Goals]]):
+
+- The **official A2 dashboard UI is the default** look.
+- **A ton of very varied UIs** should be able to exist, not just colour themes.
+- Classic mode is **both** a rebuilt look-alike and the real dashboard site inside the app.
+- fleetview's UI was not liked, so reusing it is not a reason to pick anything.
+- Built in Rust.
+
+Options considered:
+
+| | Mirror a web dashboard | Many varied UIs | Embed the real site | All Rust |
+| --- | --- | --- | --- | --- |
+| **Tauri 2** | yes, it is HTML/CSS | yes, each UI is a web folder | yes | core only |
+| egui | redraw by hand | every UI is Rust code in the binary | no | yes |
+| Dioxus | yes (CSS) | compiled in | yes | yes |
+
+## Decision
+
+**Tauri 2.** It is the only option that does all three things asked for.
+
+- **Rust** (`crates/core`, later `crates/app`): registry, HTTP, key storage, settings.
+- **UI packs**: each UI is a self-contained static web folder at `ui/<name>/`. A pack may use
+  any web framework or none. The app loads the pack chosen in settings.
+- **`classic`** is the default pack and mirrors the official dashboard ([[Dashboard Reference]]).
+- **The command API is the contract.** Packs reach Rust only through a small set of Tauri
+  commands (list the registry, call an endpoint by id, manage keys, read and write settings).
+  Keep it small and UI-agnostic so a pack written today keeps working.
+- A "real dashboard" window loads `dashboard.oriondrift.net` directly, with no access to the
+  commands.
+
+## Consequences
+
+- The interface layer is web, not Rust. Everything that matters for security and
+  correctness stays in Rust.
+- Linux builds need WebKitGTK dev packages (`libwebkit2gtk-4.1-dev`), also in CI.
+- Packs can be built independently of the core, which suits two agents working in parallel.
+- The UI never receives a raw API key, so a badly written or third-party pack cannot leak one
+  by accident. Loading packs from disk at runtime is a later decision with its own security
+  questions (a pack can call any command the app exposes).
