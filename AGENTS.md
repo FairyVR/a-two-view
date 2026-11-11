@@ -16,6 +16,8 @@ It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
 - The default pack, `classic`, mirrors the official A2 dashboard. The owner did not like
   fleetview's UI: reuse its API knowledge, not its look.
 - The app can also open the real dashboard site in a window.
+- Targets Windows, macOS and Linux. Linux builds of the shell need the WebKit packages
+  listed in `README.md`.
 
 Status: `crates/core` exists and is tested. The Tauri shell and `ui/` do not exist yet.
 
@@ -36,8 +38,10 @@ Status: `crates/core` exists and is tested. The Tauri shell and `ui/` do not exi
   up by id and build URLs with `a2view_core::build_url`.
 - Only mark an endpoint `verified` once its path, method and auth are confirmed live.
 - **Never block an action because permissions are unknown.** The server is the authority.
-- **The UI never sees a raw API key.** Keys stay in Rust.
-- **No API keys in the repo, the vault, logs or test fixtures.**
+- **UI packs never see a raw API key.** Keys stay in Rust, and key entry happens in an
+  app-owned screen, not in a pack. Packs get an opaque key id and a label.
+- **No API keys in the repo, the vault, logs or test fixtures.** Obviously fake strings for
+  parser tests are fine.
 - Tests must not need the network. `oriondrift.net` can be unreachable (a network filter
   blocked it on the dev machine on 2026-11-11). Do not work around network filters.
 - After changing `endpoints.json`, regenerate the vault reference (command below). CI checks it.
@@ -61,6 +65,8 @@ cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md
 ## Two agents, one repo
 
 - Work on a branch (`claude/<topic>` or `codex/<topic>`) and open a PR. Don't push to `main`.
+- If both agents are running at the same time, each needs its own checkout: use
+  `git worktree add ../A-Two-View-<agent> -b <branch>`. Branches alone don't isolate one folder.
 - The vault is the shared memory. Record decisions in `vault/Decisions/`, API findings in
   `vault/API/API Discovery.md`, and add a few lines to today's note in `vault/Dev Log/` when
   you finish a piece of work, so the other agent can pick up from it.

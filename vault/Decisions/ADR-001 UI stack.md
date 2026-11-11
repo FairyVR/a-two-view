@@ -23,7 +23,8 @@ Options considered:
 
 ## Decision
 
-**Tauri 2.** It is the only option that does all three things asked for.
+**Tauri 2.** It does all three things asked for with the least work: a UI is just a folder of
+web files, where Dioxus would compile every UI into the binary.
 
 - **Rust** (`crates/core`, later `crates/app`): registry, HTTP, key storage, settings.
 - **UI packs**: each UI is a self-contained static web folder at `ui/<name>/`. A pack may use
@@ -34,11 +35,27 @@ Options considered:
   Keep it small and UI-agnostic so a pack written today keeps working.
 - A "real dashboard" window loads `dashboard.oriondrift.net` directly, with no access to the
   commands.
+- **Key entry happens in an app-owned screen, not in a pack.** A web input that takes a key
+  necessarily sees it, so packs only ever get an opaque key id and a label.
+
+### Starting command contract
+
+Proposed by Codex in review (2026-11-11). Version it from the first release.
+
+| Command | Does |
+| --- | --- |
+| `registry_list()` | Endpoint metadata and parameter definitions |
+| `endpoint_call(endpoint_id, credential_id, path_params, query, body)` | Rust resolves the route, validates, adds the key, returns a structured result or error. No arbitrary URLs or headers |
+| `credentials_list()` / `credential_import()` / `credential_remove(id)` | Opaque ids and labels only; import opens the app-owned key screen |
+| `settings_get()` / `settings_update(patch)` | Validated settings, including the selected pack |
+| `ui_packs_list()` | Available packs and which contract version each needs |
+| `dashboard_open()` | Opens the official site in its isolated window |
 
 ## Consequences
 
 - The interface layer is web, not Rust. Everything that matters for security and
   correctness stays in Rust.
+- Faster startup than the website is a target to measure, not a given.
 - Linux builds need WebKitGTK dev packages (`libwebkit2gtk-4.1-dev`), also in CI.
 - Packs can be built independently of the core, which suits two agents working in parallel.
 - The UI never receives a raw API key, so a badly written or third-party pack cannot leak one
