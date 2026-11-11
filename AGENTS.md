@@ -16,10 +16,12 @@ It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
 - The default pack, `classic`, mirrors the official A2 dashboard. The owner did not like
   fleetview's UI: reuse its API knowledge, not its look.
 - The app can also open the real dashboard site in a window.
-- Targets Windows, macOS and Linux. Linux builds of the shell need the WebKit packages
-  listed in `README.md`.
+- Targets Windows, macOS and Linux. Building the shell on Linux needs
+  `libwebkit2gtk-4.1-dev`. Only Linux has been built and run so far.
 
-Status: `crates/core` exists and is tested. The Tauri shell and `ui/` do not exist yet.
+Status: the shell (`crates/app`) and two packs (`classic`, `explorer`) work. `classic` is a
+placeholder layout until the official dashboard's design is captured
+(`vault/Design/Dashboard Reference.md`).
 
 ## The API (do not re-derive)
 
@@ -38,6 +40,12 @@ Status: `crates/core` exists and is tested. The Tauri shell and `ui/` do not exi
   up by id and build URLs with `a2view_core::build_url`.
 - Only mark an endpoint `verified` once its path, method and auth are confirmed live.
 - **Never block an action because permissions are unknown.** The server is the authority.
+- **The pack contract is `ui/README.md`.** A pack may call only what
+  `crates/app/capabilities/pack.json` grants. A new command goes in three places: the
+  function and `generate_handler!` in `crates/app/src/main.rs`, the list in
+  `crates/app/build.rs`, and a capability file.
+- **Packs must not be able to choose where a request goes.** The API host is fixed in Rust;
+  a pack-settable base URL would let a pack send the key anywhere.
 - **UI packs never see a raw API key.** Keys stay in Rust, and key entry happens in an
   app-owned screen, not in a pack. Packs get an opaque key id and a label.
 - **No API keys in the repo, the vault, logs or test fixtures.** Obviously fake strings for
@@ -49,6 +57,11 @@ Status: `crates/core` exists and is tested. The Tauri shell and `ui/` do not exi
 ## Layout
 
 - `crates/core` — `a2view-core`: endpoint registry and URL building. No UI, no network.
+- `crates/app` — `a2view`: the Tauri shell. `main.rs` (commands, windows), `http.rs`
+  (the API call), `store.rs` (settings, key index, OS keyring), `capabilities/` (who may
+  call what).
+- `ui/<pack>/` — UI packs, plain static files. `ui/_app/` holds app-owned pages (the key
+  window) and is not a pack.
 - `vault/` — Obsidian vault and shared project memory: goals, API findings, design
   reference, decisions.
 - `.github/workflows/ci.yml` — fmt, clippy, tests, generated-docs check.
@@ -56,6 +69,8 @@ Status: `crates/core` exists and is tested. The Tauri shell and `ui/` do not exi
 ## Commands
 
 ```sh
+cargo run -p a2view                              # launch the app
+cargo test -p a2view -- --ignored keyring        # real-keyring check, desktop session only
 cargo fmt --all
 cargo clippy --all-targets -- -D warnings
 cargo test

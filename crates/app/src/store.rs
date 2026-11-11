@@ -1,0 +1,194 @@
+//! What the shell keeps on disk: settings and the key index as JSON files, and the API
+//! keys themselves in the OS keyring (Secret Service / Keychain / Credential Manager).
+
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::io::ErrorKind;
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const KEYRING_SERVICE: &str = "a2view";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub ui_pack: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            ui_pack: "classic".into(),
+        }
+    }
+}
+
+/// A stored key as the UI sees it: an opaque id and a label, never the key itself.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Credential {
+    pub id: String,
+    pub label: String,
+}
+
+/// A missing file reads as the default value. A corrupt one is an error.
+pub fn read<T: DeserializeOwned + Default>(path: &Path) -> Result<T, String> {
+    match std::fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display())),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+pub fn write<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+    let err = |e: std::io::Error| format!("{}: {e}", path.display());
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(err)?;
+    }
+    // Write beside the file, then rename, so a crash mid-write cannot truncate it.
+    let tmp = path.with_extension("tmp");
+    let json = serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, json).map_err(err)?;
+    std::fs::rename(&tmp, path).map_err(err)
+}
+
+/// Orion Drift keys are JWTs: three non-empty base64url segments joined by dots.
+pub fn validate_key(key: &str) -> Result<&str, String> {
+    let key = key.trim();
+    let segments: Vec<&str> = key.split('.').collect();
+    let base64url = |s: &&str| {
+        !s.is_empty()
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    };
+    if segments.len() == 3 && segments.iter().all(base64url) {
+        Ok(key)
+    } else {
+        Err("That doesn't look like an API key. Keys have three parts separated by dots.".into())
+    }
+}
+
+fn keyring_entry(id: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new(KEYRING_SERVICE, id).map_err(|e| format!("system keyring: {e}"))
+}
+
+pub fn add_credential(index: &Path, label: &str, key: &str) -> Result<Credential, String> {
+    let label = label.trim();
+    if label.is_empty() || label.chars().count() > 64 {
+        return Err("Give the key a name of 1 to 64 characters.".into());
+    }
+    let key = validate_key(key)?;
+    let mut credentials: Vec<Credential> = read(index)?;
+
+    // The id only has to be unique on this machine, so the clock is enough.
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let credential = Credential {
+        id: format!("{nanos:x}"),
+        label: label.into(),
+    };
+
+    keyring_entry(&credential.id)?
+        .set_password(key)
+        .map_err(|e| format!("system keyring: {e}"))?;
+    credentials.push(credential.clone());
+    write(index, &credentials)?;
+    Ok(credential)
+}
+
+pub fn remove_credential(index: &Path, id: &str) -> Result<(), String> {
+    let mut credentials: Vec<Credential> = read(index)?;
+    if !credentials.iter().any(|c| c.id == id) {
+        return Err(format!("unknown key id {id:?}"));
+    }
+    match keyring_entry(id)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => {}
+        Err(e) => return Err(format!("system keyring: {e}")),
+    }
+    credentials.retain(|c| c.id != id);
+    write(index, &credentials)
+}
+
+/// The key for `id`, or for the first stored credential when `id` is `None`. The id must be
+/// in the index, so a caller cannot use this to read other entries from the keyring.
+pub fn secret_for(index: &Path, id: Option<&str>) -> Result<String, String> {
+    let credentials: Vec<Credential> = read(index)?;
+    let credential = match id {
+        Some(id) => credentials.iter().find(|c| c.id == id),
+        None => credentials.first(),
+    }
+    .ok_or_else(|| match id {
+        Some(id) => format!("unknown key id {id:?}"),
+        None => "No API key stored yet.".to_string(),
+    })?;
+    keyring_entry(&credential.id)?
+        .get_password()
+        .map_err(|e| format!("system keyring: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_file(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("a2view-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir.join("nested").join("file.json")
+    }
+
+    #[test]
+    fn key_shape() {
+        assert_eq!(validate_key("  aaa.b-b_b.ccc \n"), Ok("aaa.b-b_b.ccc"));
+        for bad in [
+            "",
+            "aaa.bbb",
+            "aaa..ccc",
+            "a.b.c.d",
+            "aaa.b b.ccc",
+            "aaa.bbb.cc/c",
+        ] {
+            assert!(validate_key(bad).is_err(), "{bad:?} should be rejected");
+        }
+    }
+
+    #[test]
+    fn json_files_round_trip_and_default_when_missing() {
+        let path = temp_file("roundtrip");
+        assert_eq!(read::<Settings>(&path), Ok(Settings::default()));
+        let settings = Settings {
+            ui_pack: "explorer".into(),
+        };
+        write(&path, &settings).unwrap();
+        assert_eq!(read::<Settings>(&path), Ok(settings));
+
+        std::fs::write(&path, "{ not json").unwrap();
+        assert!(read::<Settings>(&path).is_err());
+    }
+
+    #[test]
+    fn rejects_bad_input_before_touching_the_keyring() {
+        let index = temp_file("reject");
+        assert!(add_credential(&index, "  ", "aaa.bbb.ccc").is_err());
+        assert!(add_credential(&index, "Main", "not-a-key").is_err());
+        assert!(remove_credential(&index, "nope").is_err());
+        assert!(secret_for(&index, None).is_err());
+        assert!(!index.exists());
+    }
+
+    /// Needs a desktop session with a keyring, so it is skipped in CI:
+    /// `cargo test -p a2view -- --ignored keyring`
+    #[test]
+    #[ignore]
+    fn keyring_round_trip() {
+        let index = temp_file("keyring");
+        let added = add_credential(&index, "Test key", "aaa.bbb.ccc").unwrap();
+        assert_eq!(
+            read::<Vec<Credential>>(&index).unwrap(),
+            vec![added.clone()]
+        );
+        assert_eq!(secret_for(&index, None).unwrap(), "aaa.bbb.ccc");
+        assert_eq!(secret_for(&index, Some(&added.id)).unwrap(), "aaa.bbb.ccc");
+        remove_credential(&index, &added.id).unwrap();
+        assert!(secret_for(&index, Some(&added.id)).is_err());
+        assert!(keyring_entry(&added.id).unwrap().get_password().is_err());
+    }
+}

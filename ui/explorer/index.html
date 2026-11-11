@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A-Two-View: Endpoint Explorer</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <aside>
+      <header>
+        <h1>Endpoint Explorer</h1>
+        <label>UI <select id="pack"></select></label>
+      </header>
+      <label class="search">Filter endpoints <input id="filter" type="search" autocomplete="off" /></label>
+      <ul id="endpoints"></ul>
+    </aside>
+    <main>
+      <p id="empty">Pick an endpoint on the left.</p>
+      <form id="call" hidden>
+        <h2 id="title"></h2>
+        <p id="route"></p>
+        <p id="description"></p>
+        <p id="notes"></p>
+        <label>API key <select id="credential"></select></label>
+        <button id="keys" type="button">Manage keys</button>
+        <fieldset id="params"><legend>Parameters</legend></fieldset>
+        <label id="body-label">JSON body <textarea id="body" rows="8" spellcheck="false"></textarea></label>
+        <button id="send" type="submit">Send</button>
+      </form>
+      <p id="status" role="status"></p>
+      <pre id="result" tabindex="0" aria-label="Response"></pre>
+    </main>
+    <script src="main.js"></script>
+  </body>
+</html>
