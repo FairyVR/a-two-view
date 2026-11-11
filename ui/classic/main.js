@@ -43,6 +43,7 @@ async function loadFleets() {
       params: { include_stations: true, page_size: 32 },
     });
     if (!res.ok) {
+      shownForKeys = null; // try again on the next focus
       const detail = typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
       status.textContent = `The API answered ${res.status}: ${detail.slice(0, 300)}`;
       return;

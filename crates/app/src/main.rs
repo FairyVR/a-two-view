@@ -85,12 +85,25 @@ fn open_window<R: Runtime>(
     if let Some(window) = app.get_webview_window(label) {
         return window.set_focus().map_err(|e| e.to_string());
     }
-    WebviewWindowBuilder::new(app, label, url)
+    let bundled = matches!(url, WebviewUrl::App(_));
+    let mut builder = WebviewWindowBuilder::new(app, label, url)
         .title(title)
-        .inner_size(size.0, size.1)
-        .build()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+        .inner_size(size.0, size.1);
+    if bundled {
+        builder = builder.on_navigation(is_app_url);
+    }
+    builder.build().map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// True for pages served from the app bundle. Windows showing bundled pages may only
+/// navigate to these: otherwise a pack could send data out by navigating to
+/// `https://elsewhere/?data=...`, which the content security policy does not stop.
+fn is_app_url(url: &tauri::Url) -> bool {
+    match (url.scheme(), url.host_str()) {
+        ("tauri", Some("localhost")) => true, // Linux and macOS
+        ("http" | "https", Some("tauri.localhost")) => true, // Windows
+        _ => false,
+    }
 }
 
 // ── Commands for UI packs (capabilities/pack.json) ─────────────────────────────────
@@ -278,6 +291,7 @@ fn main() {
                 .title("A-Two-View")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(640.0, 480.0)
+                .on_navigation(is_app_url)
                 .build()?;
             Ok(())
         })
@@ -325,6 +339,25 @@ mod tests {
 
     fn denied(result: Result<Value, String>) -> bool {
         matches!(&result, Err(e) if e.contains("not allowed"))
+    }
+
+    #[test]
+    fn bundled_windows_may_only_navigate_inside_the_bundle() {
+        let url = |s: &str| s.parse::<tauri::Url>().unwrap();
+        assert!(is_app_url(&url("tauri://localhost/classic/index.html")));
+        assert!(is_app_url(&url(
+            "http://tauri.localhost/explorer/index.html"
+        )));
+        for outside in [
+            "https://evil.example/?data=fleets",
+            "https://tauri.localhost.evil.example/",
+            "tauri://evil.example/",
+            "https://dashboard.oriondrift.net/",
+            "file:///etc/passwd",
+            "data:text/html,hi",
+        ] {
+            assert!(!is_app_url(&url(outside)), "{outside}");
+        }
     }
 
     #[test]

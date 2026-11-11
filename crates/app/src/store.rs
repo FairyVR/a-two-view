@@ -4,9 +4,14 @@
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::io::ErrorKind;
 use std::path::Path;
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const KEYRING_SERVICE: &str = "a2view";
+
+/// Adding or removing a key reads the index, changes the keyring, then rewrites the index.
+/// Two of those overlapping would drop an entry, so they run one at a time.
+static INDEX_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,6 +81,7 @@ pub fn add_credential(index: &Path, label: &str, key: &str) -> Result<Credential
         return Err("Give the key a name of 1 to 64 characters.".into());
     }
     let key = validate_key(key)?;
+    let _one_at_a_time = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut credentials: Vec<Credential> = read(index)?;
 
     // The id only has to be unique on this machine, so the clock is enough.
@@ -96,6 +102,7 @@ pub fn add_credential(index: &Path, label: &str, key: &str) -> Result<Credential
 }
 
 pub fn remove_credential(index: &Path, id: &str) -> Result<(), String> {
+    let _one_at_a_time = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut credentials: Vec<Credential> = read(index)?;
     if !credentials.iter().any(|c| c.id == id) {
         return Err(format!("unknown key id {id:?}"));

@@ -25,7 +25,8 @@ Rules the app enforces:
 
 - **Scripts and styles must be files in the pack.** The content security policy blocks
   inline `<script>`, inline `style=""`, and anything loaded from the network.
-- **No network access.** A pack cannot `fetch` the API or anything else. It asks the app.
+- **No network access.** A pack cannot `fetch` the API or anything else, submit a form, or
+  navigate the window to another site. It asks the app.
 - A pack must offer a way to switch packs (`ui_packs_list` + `settings_update`), or the user
   is stuck in it.
 - Treat everything from the API as untrusted text: use `textContent`, not `innerHTML`.
@@ -54,7 +55,9 @@ rejects with a message string on failure. Argument and result fields are camelCa
 - An HTTP error is **not** a rejection: you get `ok: false` with the `status` and the API's
   error body in `data`. The promise rejects only when no request could be made (unknown
   endpoint, missing required param, no key stored, network down).
-- `data` is the parsed JSON body, or the raw text if the body was not JSON.
+- `data` is the parsed JSON body, or the raw text if the body was not JSON. It is the
+  API's own shape, so its fields are snake_case (`fleet_id`, `station_name`) even though
+  the command envelope around it is camelCase.
 - A missing permission comes back as **401** with `data.error_name === "Invalid Permissions"`.
   Never hide an action because you guess the key lacks a scope; let the server answer.
 
@@ -66,6 +69,21 @@ rejects with a message string on failure. Argument and result fields are camelCa
 
 `crates/app/capabilities/pack.json` is the authoritative list of what a pack may call, and
 the tests in `crates/app/src/main.rs` check these limits.
+
+## How much a pack is trusted
+
+A lot. A pack cannot see a key, but it can **use** every stored key: any read or write the
+key allows, with no prompt from the app. The second-click confirmation in `explorer` is the
+pack being polite, not the app enforcing anything.
+
+So today every pack must live in this repo and go through review. Loading packs from
+anywhere else stays off until writes are confirmed by an app-owned prompt.
+
+## If a pack is broken
+
+There is no app-owned pack switcher yet, so a pack that fails to load can strand the user.
+To get out, close the app and delete `settings.json` from the app's config folder
+(`~/.config/io.github.fairyvr.a2view/` on Linux). The app starts in `classic` again.
 
 ## Changing the contract
 
