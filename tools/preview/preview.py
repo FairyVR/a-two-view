@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
+UI = (ROOT / "ui").resolve()
 TAG = b'<script src="/__preview/stub.js"></script>'
 
 
@@ -42,7 +43,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply((HERE / "stub.js").read_bytes(), "text/javascript")
         if path == "/__preview/data.json":
             return self.reply(json.dumps(data()).encode(), "application/json")
-        file = Path(self.translate_path(path))
+        # A symlink inside ui/ must not let the server hand out files from elsewhere.
+        file = Path(self.translate_path(path)).resolve()
+        if not file.is_relative_to(UI):
+            return self.send_error(404)
         if file.suffix == ".html" and file.is_file():
             return self.reply(file.read_bytes().replace(b"<head>", b"<head>" + TAG, 1), "text/html")
         return super().do_GET()
@@ -65,6 +69,6 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(ROOT / "ui")))
+    server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(UI)))
     print(f"Preview: http://127.0.0.1:{port}/classic/index.html", flush=True)
     server.serve_forever()

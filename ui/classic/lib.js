@@ -121,7 +121,7 @@ export function dialog(title, build) {
 // as the official dashboard does for its most dangerous actions.
 export function confirmDialog(title, text, action, { word, label = 'Confirm' } = {}) {
   dialog(title, (close) => {
-    const status = h('p', { class: 'status', role: 'status' });
+    const status = h('div');
     const typed = word && h('input', { class: 'input', type: 'text', autocomplete: 'off', 'aria-label': `Type ${word} to confirm` });
     const go = h('button', { class: 'btn filled-error', type: 'submit', text: label });
     if (typed) {
@@ -135,7 +135,7 @@ export function confirmDialog(title, text, action, { word, label = 'Confirm' } =
         await action();
         close();
       } catch (err) {
-        status.replaceWith(failure(err));
+        status.replaceChildren(failure(err));
         go.disabled = false;
       }
     };
