@@ -6,7 +6,7 @@ export const field = (text, input) => h('label', { class: 'field' }, text, input
 export const cell = value => h('td', { text: value ?? '' });
 export const active = ban => !ban.revoked && (!ban.expiration || parseTime(ban.expiration) > Date.now());
 export function badge(ban) {
-  const state = ban.revoked ? ['mod-revoked', 'Revoked'] : active(ban) ? ['ok', 'Active'] : ['bad', 'Expired'];
+  const state = ban.revoked ? ['gold', 'Revoked'] : active(ban) ? ['ok', 'Active'] : ['bad', 'Expired'];
   return h('span', { class: `chip ${state[0]}`, text: state[1] });
 }
 export const table = (headings, body) => h('div', { class: 'mod-table' }, h('table', { class: 'table interactive' },

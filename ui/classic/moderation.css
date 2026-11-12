@@ -9,7 +9,6 @@
 .mod-table tfoot { text-align: right; }
 .btn.mod-name, .btn.mod-sort { padding: 0; background: transparent; color: inherit; text-align: left; }
 .btn.mod-name { font-weight: bold; }
-.mod-revoked { background: rgb(246 201 119); color: #18191d; }
 .i-gavel { --i: url(icons/gavel.svg); }
 
 .btn.ghost-secondary { background: rgb(var(--secondary-500) / .2); box-shadow: inset 0 0 0 1px rgb(var(--secondary-500)); }

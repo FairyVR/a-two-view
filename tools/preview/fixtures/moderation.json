@@ -63,13 +63,6 @@
       }
     ]
   },
-  "player.search": {
-    "items": [
-      "Nova",
-      "Rook",
-      "<b>Mallory</b>"
-    ]
-  },
   "moderation.banByUsername": {
     "success": true
   },
