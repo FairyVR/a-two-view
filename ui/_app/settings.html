@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A-Two-View settings</title>
+    <link rel="stylesheet" href="keys.css" />
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <h1>A-Two-View settings</h1>
+    <p>These belong to the app, so they are the same whichever UI you use.</p>
+
+    <section class="panel">
+      <h2>Go to</h2>
+      <div class="row">
+        <button id="dashboard" type="button">Official dashboard</button>
+        <button id="keys" type="button">API keys</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2><label for="pack">Interface</label></h2>
+      <select id="pack"></select>
+    </section>
+
+    <section class="panel">
+      <h2>Additional options</h2>
+      <label class="switch">
+        <input id="additional" type="checkbox" role="switch" />
+        <span>Show additional options <em>(recommended: off)</em></span>
+      </label>
+      <p>Adds actions that are hard to undo: move a station to another fleet, delete a station,
+        delete a fleet, and restart a station. They stay hidden while this is off.</p>
+    </section>
+
+    <p id="status" role="status"></p>
+    <script src="settings.js"></script>
+  </body>
+</html>

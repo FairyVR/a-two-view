@@ -64,7 +64,10 @@
     fleet_logo: fleetLogo,
     credentials_list: async () => (new URLSearchParams(location.search).has('nokeys') ? [] : [{ id: 'preview', label: 'Preview' }]),
     credentials_manage: async () => note('credentials_manage (opens the key window in the app)'),
-    settings_get: async () => ({ uiPack: pack }),
+    // ?options turns the additional options on, as the app's settings window would.
+    settings_get: async () => ({ uiPack: pack, additionalOptions: new URLSearchParams(location.search).has('options') }),
+    settings_open: async () => note('settings_open (opens the app settings window in the app)'),
+    options_set: async ({ additionalOptions }) => { note(`options_set ${additionalOptions} (the settings window only)`); return { additionalOptions }; },
     settings_update: async ({ patch }) => {
       if (patch?.uiPack) location.href = `/${patch.uiPack}/index.html`;
       return { uiPack: patch?.uiPack ?? pack };

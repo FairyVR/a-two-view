@@ -46,8 +46,10 @@ sizes: [[Theme Tokens]].
 - Right: `Global Admin` (small ghost-primary button, admins only), `Logout`, then the
   username and avatar linking to `/account`. Below 640px these collapse into a menu.
 
-In `classic` the right side holds the app's own controls instead: Official dashboard,
-API keys, the key picker (only with two or more keys) and the UI switcher.
+In `classic` the right side holds the key picker (only with two or more keys) and a
+Settings button. Settings opens the app's own window (official dashboard, API keys, UI
+switch, additional options), which no UI pack owns. The fleet picker says "Welcome to the
+Dashboard Suite!" instead of the user's name.
 
 **Fleet tab strip** (under the app bar on every fleet page; centred, 1px `surface-500`
 bottom border; below 1280px it becomes an "Open Fleet Menu" drawer):
@@ -68,9 +70,10 @@ bottom border; below 1280px it becomes an "Open Fleet Menu" drawer):
 Each tab has 1rem padding, a soft grey hover, and a 2px `primary-500` bottom border when
 selected. The official site hides tabs the user lacks the scope for. An API key's scopes
 cannot be looked up, so `classic` asks: each tab's read is tried once, and a tab whose read
-answers 401 is hidden. Every tab shows until its answer comes back. Admin Settings always
-shows: it holds only writes, which no read can vouch for, so the server decides there. The
-same goes for the station and moderation tabs.
+answers 401 is hidden. Tabs appear once their answers are in, so none flashes up. Admin
+Settings (no read of its own) shows only when every other read is allowed, since `admin`
+grants all of them; the owner chose this on 2026-11-12. Station Admin Settings also needs
+the additional options. The same goes for the station and moderation tabs.
 
 **Station tab strip** (on station pages, same style): `STATION` + name, then Customization
 (`mdi:palette`), Match History (`mdi:stadium`), Server Events (`mdi:text-long`), Admin

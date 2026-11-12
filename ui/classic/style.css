@@ -138,5 +138,6 @@ progress:indeterminate { background: linear-gradient(90deg, rgb(var(--primary-50
 .i-security { --i: url(icons/security.svg); }
 .i-refresh { --i: url(icons/refresh.svg); }
 .i-stadium { --i: url(icons/stadium.svg); }
+.i-cog { --i: url(icons/cog.svg); }
 .i-plus { --i: url(icons/plus.svg); }
 .i-application-braces-outline { --i: url(icons/application-braces-outline.svg); }

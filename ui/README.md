@@ -32,7 +32,7 @@ data from `tools/preview/fixtures/*.json` (one entry per endpoint id; a key like
 `events.station?event_type=netvars` answers only calls with those params). No build, no API key.
 Writes are not sent anywhere: they are listed at the bottom of the page, along with mistakes
 such as a param the registry does not know. Add `?nokeys` to see the no-key state, `?deny=roles.list,events.fleet` to make those endpoints
-refuse as a weaker key would, and
+refuse as a weaker key would, `?options` to turn the additional options on, and
 `?do=click:<selector>;;type:<selector>=<text>` to run steps before a headless screenshot
 (`?settle` just waits for the page to finish drawing). It does not
 apply the app's content security policy, so check the pack in the real app before merging.
@@ -43,8 +43,9 @@ Rules the app enforces:
   inline `<script>`, inline `style=""`, and anything loaded from the network.
 - **No network access.** A pack cannot `fetch` the API or anything else, submit a form, or
   navigate the window to another site. It asks the app.
-- A pack must offer a way to switch packs (`ui_packs_list` + `settings_update`), or the user
-  is stuck in it.
+- A pack must offer a way to open the app's settings window (`settings_open`). That window
+  switches packs, opens the official dashboard and the key window, and holds the additional
+  options, so a broken pack cannot strand the user.
 - Treat everything from the API as untrusted text: use `textContent`, not `innerHTML`.
 
 ## Contract version 1
@@ -58,9 +59,10 @@ rejects with a message string on failure. Argument and result fields are camelCa
 | `endpoint_call` | `{ endpointId, credentialId?, params?, body? }` | `{ ok, status, data, durationMs }` |
 | `credentials_list` | | `[{ id, label }]` |
 | `credentials_manage` | | Opens the app's API key window |
-| `settings_get` | | `{ uiPack }` |
+| `settings_get` | | `{ uiPack, additionalOptions }`. `additionalOptions` is off unless the user turned it on in the settings window; while it is off, hide actions that are hard to undo (delete fleet, move or delete station, restart) |
 | `settings_update` | `{ patch: { uiPack? } }` | The new settings. Changing `uiPack` reloads the window into that pack |
 | `ui_packs_list` | | `[{ id, name, description, contract }]` |
+| `settings_open` | | Opens the app-owned settings window |
 | `dashboard_open` | | Opens the official dashboard site in its own window |
 | `fleet_logo` | `{ fleetId }` | The fleet's logo as a `data:image/…` URL, or `null`. Only fleets already seen in an API answer (`fleet.list`, `fleet.get`) have one: the app fetches the address the API gave, never one from the pack |
 
@@ -104,9 +106,10 @@ anywhere else stays off until writes are confirmed by an app-owned prompt.
 
 ## If a pack is broken
 
-There is no app-owned pack switcher yet, so a pack that fails to load can strand the user.
-To get out, close the app and delete `settings.json` from the app's config folder
-(`~/.config/io.github.fairyvr.a2view/` on Linux). The app starts in `classic` again.
+A pack that fails to load before its Settings button works can still strand the user (the
+settings window is opened from the pack). To get out, close the app and delete
+`settings.json` from the app's config folder (`~/.config/io.github.fairyvr.a2view/` on
+Linux). The app starts in `classic` again.
 
 ## Changing the contract
 

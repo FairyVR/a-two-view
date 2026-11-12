@@ -1,6 +1,6 @@
 // "/fleets/:id/admin-settings" : rename or delete the fleet (official node 20). Node 20 also
 // fetches roles.list, but never uses the answer, so classic does not fetch it.
-import { api, confirmDialog, h, icon, refresh, show } from '../lib.js';
+import { api, appSettings, confirmDialog, h, icon, refresh, show } from '../lib.js';
 
 // The official limits: the name must be longer than 3 and shorter than 25 characters.
 const MIN = 3;
@@ -42,7 +42,8 @@ export default function adminSettings({ fleetId, fleet }) {
       h('div', { class: 'h3', text: 'Change Fleet Name' }),
       h('div', { class: 'st-actions st-start' }, input, update),
       problems),
-    h('div', { class: 'st-actions' },
+    // Deleting a fleet cannot be undone, so it is one of the additional options (off by default).
+    appSettings.additionalOptions && h('div', { class: 'st-actions' },
       h('button', { class: 'btn ghost-error', type: 'button', onclick: remove }, 'Delete Fleet', icon('trash'))),
   );
 }

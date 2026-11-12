@@ -13,7 +13,9 @@ fn main() {
         "settings_get",
         "settings_update",
         "ui_packs_list",
+        "settings_open",
         "dashboard_open",
+        "options_set",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("tauri build failed");

@@ -1,5 +1,5 @@
 // "/fleets/:id/stations/:stationId" : the station overview (official node 35).
-import { ago, api, confirmDialog, h, icon, rerender, show, statusChip } from '../lib.js';
+import { ago, api, appSettings, confirmDialog, h, icon, rerender, show, statusChip } from '../lib.js';
 
 export default function stationOverview({ stationId, station }) {
   const name = h('span', { class: 'gradient cool', text: station.station_name ?? '' });
@@ -28,7 +28,8 @@ export default function stationOverview({ stationId, station }) {
       row('Session ID', String(station.session_id ?? '-')),
       row('Version', String(station.version ?? '-')),
       row('Online', statusChip(station.online ? 'ok' : 'bad', station.online ? 'Online' : 'Offline')),
-      row('Restart', h('button',
+      // Restarting crashes the server, so it is one of the additional options (off by default).
+      appSettings.additionalOptions && row('Restart', h('button',
         { class: 'btn ghost-primary', type: 'button', 'aria-label': 'Restart station', title: 'Restart station', onclick: restart },
         icon('refresh'))))),
   );

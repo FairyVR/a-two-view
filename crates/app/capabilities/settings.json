@@ -1,0 +1,13 @@
+{
+  "identifier": "settings",
+  "description": "The app-owned settings window. Only this window may turn the additional options on.",
+  "windows": ["settings"],
+  "permissions": [
+    "allow-settings-get",
+    "allow-settings-update",
+    "allow-options-set",
+    "allow-ui-packs-list",
+    "allow-credentials-manage",
+    "allow-dashboard-open"
+  ]
+}

@@ -17,12 +17,17 @@ static INDEX_LOCK: Mutex<()> = Mutex::new(());
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub ui_pack: String,
+    /// Shows actions that are easy to regret (delete fleet, move or delete station, restart).
+    /// Off unless the user turns it on in the app's own settings window.
+    #[serde(default)]
+    pub additional_options: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             ui_pack: "classic".into(),
+            additional_options: false,
         }
     }
 }
@@ -163,9 +168,14 @@ mod tests {
         assert_eq!(read::<Settings>(&path), Ok(Settings::default()));
         let settings = Settings {
             ui_pack: "explorer".into(),
+            additional_options: true,
         };
         write(&path, &settings).unwrap();
         assert_eq!(read::<Settings>(&path), Ok(settings));
+
+        // Settings saved before the additional options existed still load, with them off.
+        std::fs::write(&path, r#"{ "uiPack": "explorer" }"#).unwrap();
+        assert!(!read::<Settings>(&path).unwrap().additional_options);
 
         std::fs::write(&path, "{ not json").unwrap();
         assert!(read::<Settings>(&path).is_err());
