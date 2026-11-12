@@ -1,0 +1,56 @@
+{
+  "fleet.config.get": {
+    "is_public": "true",
+    "is_whitelist": "false",
+    "description": "Scrims every Friday. <b>Mallory</b> is plain text.",
+    "logo": "https://example.invalid/logo.png",
+    "primary_color": "#00c2ff",
+    "secondary_color": "#ff4fd8",
+    "config.gateKeeperVolumes.driftplexLocked": "true",
+    "config.stationConfig.BoardTextureUrl3": "https://example.invalid/board.png",
+    "config.player.brakeStrength": "600",
+    "customgamemodes.slot1": "1;c;g;00000000-0000-0000-0000-000000000000;;v1",
+    "<img src=x onerror=alert(1)>": "<b>not bold</b>"
+  },
+  "station.config.get": {
+    "config.player.enableBoost": "true",
+    "config.stationConfig.StationAnnouncement": "Welcome to the Phoebe station",
+    "loadedgamemodes.1200_full_2.modulestate.dashboardconfigoverrides.buseteam0whitelist": "true"
+  },
+  "fleetEvents.config.get": {
+    "config.stationConfig.StationAnnouncement": "Friday scrims tonight",
+    "config.gateKeeperVolumes.officeLocked": "false"
+  },
+  "events.station?event_type=netvars": {
+    "items": [
+      {
+        "event_type": "netvars",
+        "station_id": "s-1",
+        "timestamp": "2026-11-12T03:00:00Z",
+        "event_data": "{\"config\": {\"player\": {\"brakeStrength\": {\"value\": 600, \"minValue\": 0, \"maxValue\": 1000}, \"enableBoost\": false}, \"defaultUsername\": {\"value\": \"Username123\", \"maximumLength\": 30}, \"stationConfig\": {\"StationAnnouncement\": \"\"}}, \"loadedGamemodes\": {\"1200_Full_2\": {\"ModuleState\": {\"DefaultConfig\": {\"bUseTeam0Whitelist\": false, \"Team0Whitelist\": \"\", \"MatchLength\": 300}}}, \"Practice\": {\"modulestate\": {\"defaultconfig\": {\"MatchLength\": 600, \"bUseTeam0Whitelist\": false, \"Team0Whitelist\": \"\"}}}}}"
+      }
+    ],
+    "page": {
+      "page": 1,
+      "pages": 1,
+      "page_size": 1,
+      "total_items": 1
+    }
+  },
+  "events.fleet?event_type=netvars": {
+    "items": [
+      {
+        "event_type": "netvars",
+        "station_id": "s-1",
+        "timestamp": "2026-11-12T03:00:00Z",
+        "event_data": "{\"config\": {\"player\": {\"brakeStrength\": {\"value\": 600, \"minValue\": 0, \"maxValue\": 1000}, \"enableBoost\": false}, \"defaultUsername\": {\"value\": \"Username123\", \"maximumLength\": 30}, \"stationConfig\": {\"StationAnnouncement\": \"\"}}, \"loadedGamemodes\": {\"1200_Full_2\": {\"ModuleState\": {\"DefaultConfig\": {\"bUseTeam0Whitelist\": false, \"Team0Whitelist\": \"\", \"MatchLength\": 300}}}, \"Practice\": {\"modulestate\": {\"defaultconfig\": {\"MatchLength\": 600, \"bUseTeam0Whitelist\": false, \"Team0Whitelist\": \"\"}}}}}"
+      }
+    ],
+    "page": {
+      "page": 1,
+      "pages": 1,
+      "page_size": 1,
+      "total_items": 1
+    }
+  }
+}

@@ -20,6 +20,8 @@ jobs:
       - name: Install WebKit (the Tauri shell links against it)
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
       - run: cargo fmt --all --check
+      - name: UI scripts parse
+        run: sh tools/check-js.sh
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - name: Vault endpoint reference is up to date

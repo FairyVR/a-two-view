@@ -31,7 +31,10 @@
       // The app drops params the registry does not list, without saying so.
       if (!(endpoint.params ?? []).some((param) => param.name === name)) note(`MISTAKE ${endpointId}: param "${name}" is not in the registry and would be dropped`);
     }
-    const fixture = fixtures[endpointId];
+    // A key like "events.station?event_type=netvars" answers only calls with those params.
+    const specific = Object.keys(fixtures).find((key) => key.startsWith(`${endpointId}?`) &&
+      [...new URLSearchParams(key.slice(endpointId.length + 1))].every(([name, value]) => String(given[name]) === value));
+    const fixture = fixtures[specific ?? endpointId];
     if (endpoint.method !== 'GET') note(`${endpoint.method} ${endpointId} ${JSON.stringify(given)} ${body === undefined || body === null ? '' : JSON.stringify(body)}`);
     if (fixture === undefined && endpoint.method === 'GET') {
       return { ok: false, status: 404, data: { detail: `No preview fixture for ${endpointId}` }, durationMs: 1 };

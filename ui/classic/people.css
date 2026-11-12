@@ -1,0 +1,15 @@
+.people-heading { text-align: center; }
+.people-search { display: flex; align-items: end; gap: .5rem; max-width: 28rem; margin: 2rem auto 1rem; }
+.people-total { text-align: right; padding: .75rem; }
+.people-online { color: rgb(var(--success-500)); }
+.people-table { overflow-x: auto; margin: .75rem 0; }
+.people-table .table td { white-space: normal; overflow-wrap: anywhere; }
+.people-chips, .people-results { display: flex; flex-wrap: wrap; gap: .5rem; }
+.people-row-button { background: none; padding: 0; font-weight: bold; text-align: left; white-space: normal; }
+.people-detail { max-width: 72rem; margin: 1rem auto; }
+.people-detail section { margin-top: 2rem; }
+.people-detail small, .people-choice small { display: block; opacity: .6; }
+.people-choice { display: flex; gap: .75rem; align-items: center; }
+.people-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+.people-controls[disabled] { opacity: .65; }
+.people-controls [hidden] { display: none; }

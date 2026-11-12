@@ -18,3 +18,4 @@ vault/.trash/
 
 # Tauri build output (generated ACL schemas)
 crates/app/gen/
+__pycache__/

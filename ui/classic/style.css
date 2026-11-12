@@ -27,6 +27,9 @@ html, body { height: 100%; }
 body { margin: 0; display: flex; flex-direction: column; background: rgb(var(--surface-900)); color: #fff; font: 1rem/1.5rem var(--font); scrollbar-color: rgb(255 255 255 / .1) rgb(0 0 0 / .05); }
 :focus-visible { outline: 2px solid rgb(var(--primary-500)); outline-offset: 2px; }
 a { color: inherit; text-decoration: none; }
+/* In-text links, like the official "anchor" class. */
+.anchor { color: rgb(var(--primary-500)); }
+.anchor:hover { text-decoration: underline; }
 code, pre { font-family: ui-monospace, "DejaVu Sans Mono", monospace; font-size: .875rem; }
 code { color: rgb(var(--primary-400)); background: rgb(var(--primary-500) / .12); padding: .1rem .35rem; border-radius: var(--rounded); }
 
@@ -118,8 +121,8 @@ progress:indeterminate { background: linear-gradient(90deg, rgb(var(--primary-50
 @media (max-width: 640px) { .hide-sm { display: none; } }
 
 /* Icons: Material Design Icons (Apache 2.0), drawn as masks so they take the text colour.
-   Every icon rule lives in this file: a url() inside a variable is resolved against the
-   file that uses the variable, so a rule in pages/*.css would point at the wrong folder. */
+   An icon rule must sit in a CSS file in THIS folder (this file or a <group>.css beside it):
+   the url() is held in a variable, and browsers differ on which file it resolves against. */
 .icon { display: inline-block; flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
 .i-home { --i: url(icons/home.svg); }
 .i-server { --i: url(icons/server.svg); }

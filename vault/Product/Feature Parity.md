@@ -7,24 +7,24 @@ Every page fleetview has today. Tick one when A-Two-View can replace it.
 
 ## Fleet Ops
 - [ ] Fleet Explorer
-- [ ] Station Manager: the stations table is in `classic`; station pages are not
+- [x] Station Manager (stations table and station pages, in `classic`)
 - [ ] Gamemode Manager
 - [ ] Board Manager (texture preview + calibration)
 
 ## Community
-- [ ] Player Manager
+- [x] Player Manager (players, player detail, in `classic`)
 - [ ] Player Lookup
-- [ ] Roles
-- [ ] Moderation (bans, reports)
+- [x] Roles (roles, players by role, role dialogs, in `classic`)
+- [x] Moderation (bans, reports, in `classic`)
 
 ## Activity
-- [ ] Server Events
-- [ ] Match History (built from `gamemode_stopped` events)
+- [x] Server Events (fleet and station, in `classic`)
+- [x] Match History (built from `gamemode_stopped` events, in `classic`)
 
 ## Config
 - [ ] LE Config Library
 - [ ] Community Catalog
-- [ ] Config Editor
+- [x] Config Editor (fleet, station and event customization, in `classic`)
 
 ## Developer
 - [x] Endpoint Explorer (the `explorer` UI pack)

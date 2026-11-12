@@ -1,4 +1,28 @@
-// "/fleets/:id/roles" : not built yet.
-import { notBuilt } from '../lib.js';
+import { api, failure, h, list, loadingBar, refreshButton, show } from '../lib.js';
+import { roleDialog } from './role-dialog.js';
+import rolePlayers from './role-players.js';
+import { button, cell, chips, heading, table } from './player-ui.js';
 
-export default () => notBuilt('Roles');
+export default async function roles(context) {
+  const { fleetId, base, rest, fresh } = context;
+  if (rest[0] === 'players') return rolePlayers(context);
+  if (rest.length) return show(failure('There is no such role page.'));
+  show(heading('Manage Fleet Roles'), loadingBar('Loading roles'));
+  try {
+    const data = await api('roles.list', { fleetId });
+    if (!fresh()) return;
+    const rows = list(data?.roles);
+    show(heading('Manage Fleet Roles'),
+      h('p', { class: 'people-heading' }, 'Create and modify roles on this page. To add a role to a user, go to the ',
+        h('a', { class: 'anchor', href: `${base}/players`, text: 'Players' }), ' page instead.'),
+      h('p', { class: 'people-heading' }, 'To see all players with at least one role go to the ',
+        h('a', { class: 'anchor', href: `${base}/roles/players`, text: 'Role Players' }), ' page.'),
+      h('div', { class: 'toolbar' }, button('Create new Role +', () => roleDialog(context)), refreshButton()),
+      table(['Role', 'Description', 'Permissions'], rows.map((role) => h('tr', {},
+        h('td', {}, button(role.role_name, () => roleDialog(context, role), 'people-row-button')),
+        cell(role.role_description), h('td', {}, chips(role.permissions))))),
+      !rows.length && h('p', { text: 'No roles found.' }));
+  } catch (err) {
+    if (fresh()) show(heading('Manage Fleet Roles'), failure(err));
+  }
+}

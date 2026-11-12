@@ -130,10 +130,12 @@
 - **`roles.assign`**: Live-verified 2026-07-23: POST /v2/fleets/:fleetId/user_roles takes a USERNAME (no id resolution needed) and, unlike the old v1 users/:userId/roles/:roleId route, does NOT require the user to have played in the fleet. Use this by default. Body REQUIRES expires_hours as an INTEGER (omitting it or null both 422). Expiry enforcement looks absent (a 1h grant never auto-removed); we send 0 for no expiry. Responds { success, user_exists } — user_exists:false means no such username (still HTTP 200).
 - **`roles.unassign`**: Live-verified 2026-07-20: DELETE returns 200 {"success":true}. Note the singular `/role/` segment (assign uses plural `/roles/`).
 - **`user.get`**: Requires the global user_data:read scope (fleet-level user_data:read is not enough); the 401 body names the missing scope.
-- **`player.search`**: The official dashboard calls this with ?username= (seen 2026-11-11) and reads items as a list of names; fleetview used ?search_string=.
+- **`player.search`**: The official dashboard calls this with ?username= (seen 2026-11-11) and reads items as a list of names; fleetview used ?search_string=. Its autocomplete also sends limit=5.
 - **`player.listByFleet`**: Live-verified 2026-07-18: 200 with usernames + last_login. (/v2/fleets/{id}/users also exists but returns a smaller member subset.)
+- **`player.bans`**: The official player page sends include_expired=true and include_revoked=true (client code, 2026-11-12; not confirmed live).
 - **`moderation.getBan`**: Live-verified 2026-07-24. Unlike the fleet bans list, this returns `comments` and `duration` (minutes). Note `expiration` is UTC but omits the trailing Z.
 - **`moderation.updateBan`**: Live-verified 2026-07-24 (edit succeeded from FleetView). Body requires all three of reason + duration + comments (each was reported required by a 422). `reason` and `comments` are distinct fields; `duration` is echoed back verbatim to preserve the ban length.
+- **`events.fleet`**: The official fleet server-events page sends page and page_size (client code, 2026-11-12; not confirmed live). The customization pages send event_type=netvars with page_size=1 to read the latest netvars event.
 - **`events.station`**: `event_data` is a JSON string — parse it client-side.
 - **`fleetEvents.list`**: The official dashboard sends get_past_events and limit (20, 50 or 100); seen in its client code 2026-11-11, not confirmed live.
 - **`fleet.create`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.

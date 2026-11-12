@@ -1,0 +1,28 @@
+/* Styles and icons for the stations pages. Shared styles are in style.css. */
+.st-center { text-align: center; }
+.st-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; }
+.st-actions.st-start { justify-content: flex-start; }
+.st-actions.st-end { justify-content: flex-end; }
+.st-actions.st-between { justify-content: space-between; align-items: flex-start; }
+.st-actions .input { width: auto; flex: 1; max-width: 20rem; }
+.st-ghost-surface { background: rgb(var(--surface-500) / .2); box-shadow: inset 0 0 0 1px rgb(var(--surface-500)); }
+.st-accent { color: rgb(var(--primary-500)); }
+.st-info th { width: 9rem; }
+.st-info td { white-space: normal; overflow-wrap: anywhere; }
+.st-scroll { overflow-x: auto; }
+p.st-center { margin: 0; }
+.st-event-data { max-height: 10rem; min-width: 16rem; max-width: 28rem; overflow-y: auto; padding: .5rem; }
+.st-event-data code { padding: 0; background: none; }
+.st-intro p { margin: 0 0 .5rem; }
+.st-matches { display: grid; gap: 1rem; }
+.st-match { border-top: 2px solid rgb(var(--primary-500)); }
+.st-match p { margin: .25rem 0 0; }
+.st-worst { color: rgb(var(--primary-500)); font-weight: 700; }
+.st-hr { width: 100%; border: 0; border-top: 1px solid rgb(var(--surface-500) / .5); margin: .5rem 0; }
+.st-match summary { cursor: pointer; }
+.st-match details pre { margin-top: .5rem; max-height: 30rem; }
+
+.i-folder-move { --i: url(icons/folder-move.svg); }
+.i-rename { --i: url(icons/rename.svg); }
+.i-trash { --i: url(icons/trash.svg); }
+.i-content-copy { --i: url(icons/content-copy.svg); }

@@ -20,19 +20,19 @@ sizes: [[Theme Tokens]].
 | `/` | Fleet picker (or "Please Login") | yes |
 | `/fleets/[fleet_id]` | Fleet overview | yes |
 | `/fleets/[fleet_id]/stations` | Stations table | yes |
-| `/fleets/[fleet_id]/stations/[station_id]` | Station overview | |
-| `…/stations/[station_id]/customization` | Station config | |
-| `…/stations/[station_id]/match-history` | Match history | |
-| `…/stations/[station_id]/server-events` | Station server events | |
-| `…/stations/[station_id]/admin-settings` | Station admin (move station, …) | |
-| `/fleets/[fleet_id]/customization` | Fleet config | |
-| `/fleets/[fleet_id]/players` and `/players/[user_id]` | Players, player detail | |
-| `/fleets/[fleet_id]/roles` and `/roles/players` | Roles, players by role | |
+| `/fleets/[fleet_id]/stations/[station_id]` | Station overview: [[Stations]] | yes |
+| `…/stations/[station_id]/customization` | Station config: [[Config]] | yes |
+| `…/stations/[station_id]/match-history` | Match history | yes |
+| `…/stations/[station_id]/server-events` | Station server events | yes |
+| `…/stations/[station_id]/admin-settings` | Station admin (move station, …) | yes |
+| `/fleets/[fleet_id]/customization` | Fleet config | yes |
+| `/fleets/[fleet_id]/players` and `/players/[user_id]` | Players, player detail: [[People]] | yes |
+| `/fleets/[fleet_id]/roles` and `/roles/players` | Roles, players by role | yes |
 | `/fleets/[fleet_id]/events`, `/events/[event_id]`, `/events/[event_id]/setup` | Scheduled events: [[Events]] | yes |
-| `/fleets/[fleet_id]/events/[event_id]/customization` | Event config | |
-| `/fleets/[fleet_id]/server-events` | Fleet server events | |
-| `/fleets/[fleet_id]/moderation` (+ `/bans`, `/reports`) | Moderation | |
-| `/fleets/[fleet_id]/admin-settings` | Fleet admin settings | |
+| `/fleets/[fleet_id]/events/[event_id]/customization` | Event config | yes |
+| `/fleets/[fleet_id]/server-events` | Fleet server events | yes |
+| `/fleets/[fleet_id]/moderation` (+ `/bans`, `/reports`) | Moderation: [[Moderation]] | yes |
+| `/fleets/[fleet_id]/admin-settings` | Fleet admin settings | yes |
 | `/account` | API keys, session keys, grants | no API for it |
 | `/admin` (+ `audit-log`, `debug-log`, `global-roles`, `global-users`, `leaderboard`) | Global admin | |
 | `/api-developer-terms-of-use`, `/auth/meta`, `/error_logging_in`, `/user/logout` | Sign-in plumbing | not needed |
@@ -125,9 +125,8 @@ type and location, station), signup data, move station, create API key.
 
 ## Still to capture
 
-The copy of the public bundle these notes were read from was lost on 2026-11-12 (it sat in
-a temp folder). Before building more pages, download it again to a folder that survives a
-restart, outside the repo. Per-page notes go in `Design/Pages/`. Route-to-file map in the
+The public bundle these notes are read from is saved with `tools/dashboard/fetch.py` (see
+[[Building Classic Pages]]). Per-page notes go in `Design/Pages/`. Route-to-file map in the
 bundle: `nodes/0` root layout with every dialog; `2`/`3`/`4`/`5` fleet, event, moderation
 and station layouts; `19` fleet overview, `20` admin settings, `21` customization, `22`-`25`
 events, `26`-`28` moderation, `29`-`30` players, `31`-`32` roles, `33` server events, `34`

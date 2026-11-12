@@ -1,0 +1,81 @@
+{
+  "moderation.bans": {
+    "bans": [
+      {
+        "ban_id": "b-1",
+        "user_id": "u-1",
+        "username": "Nova",
+        "fleet_id": "f-1",
+        "timestamp": "2026-11-10T12:00:00Z",
+        "expiration": null,
+        "reason": "Repeated disruption",
+        "revoked": false,
+        "created_by": "u-2"
+      },
+      {
+        "ban_id": "b-2",
+        "user_id": "u-2",
+        "username": "Rook",
+        "fleet_id": "f-1",
+        "timestamp": "2026-10-01T12:00:00Z",
+        "expiration": "2026-10-01T13:00:00Z",
+        "reason": "Disruptive voice chat",
+        "revoked": false
+      },
+      {
+        "ban_id": "b-3",
+        "user_id": "u-3",
+        "username": "<b>Mallory</b>",
+        "fleet_id": "f-1",
+        "timestamp": "2026-11-01T12:00:00Z",
+        "expiration": null,
+        "reason": "<img src=x onerror=alert(1)>",
+        "revoked": true
+      }
+    ]
+  },
+  "moderation.getBan": {
+    "ban_id": "b-1",
+    "user_id": "u-1",
+    "username": "Nova",
+    "fleet_id": "f-1",
+    "timestamp": "2026-11-10T12:00:00Z",
+    "expiration": null,
+    "reason": "Repeated disruption",
+    "revoked": false,
+    "created_by": "u-2",
+    "duration": -1,
+    "comments": "Reviewed by moderator"
+  },
+  "reports.list": {
+    "items": [
+      {
+        "report_id": "rep-1",
+        "reported_player_id": "u-3",
+        "reported_username": "<b>Mallory</b>",
+        "reporting_player_id": "u-1",
+        "reporting_username": "Nova",
+        "reason": "Disruptive behavior",
+        "comments": "<b>Needs review</b>",
+        "created": "2026-11-10T12:00:00Z",
+        "updated": "2026-11-10T12:00:00Z",
+        "fleet_id": "f-1"
+      }
+    ]
+  },
+  "moderation.banByUsername": {
+    "success": true
+  },
+  "moderation.updateBan": {
+    "success": true
+  },
+  "moderation.unban": {
+    "success": true
+  },
+  "reports.update": {
+    "success": true
+  },
+  "reports.delete": {
+    "success": true
+  }
+}
