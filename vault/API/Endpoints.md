@@ -30,10 +30,10 @@
 | `fleetEvents.create` | POST | `/v2/fleets/:fleetId/event` | `fleet:join` | **unverified** |
 | `fleetEvents.update` | PATCH | `/v2/fleets/:fleetId/event/:eventId` | `fleet:join` | **unverified** |
 | `fleetEvents.delete` | DELETE | `/v2/fleets/:fleetId/event/:eventId` | `fleet:join` | **unverified** |
-| `fleetEvents.config.get` | GET | `/v2/fleets/:fleetId/event/:eventId/config` | `fleet:join` | **unverified** |
+| `fleetEvents.config.get` | GET | `/v2/fleets/:fleetId/event/:eventId/config` | `fleet:join` | verified |
 | `fleetEvents.config.set` | POST | `/v2/fleets/:fleetId/event/:eventId/config` | `fleet:join` | **unverified** |
 | `fleetEvents.config.delete` | DELETE | `/v2/fleets/:fleetId/event/:eventId/config` | `fleet:join` | **unverified** |
-| `fleetEvents.signups` | GET | `/v2/fleets/:fleetId/event/:eventId/signups` | `fleet:join` | **unverified** |
+| `fleetEvents.signups` | GET | `/v2/fleets/:fleetId/event/:eventId/signups` | `fleet:join` | verified |
 | `fleetEvents.signup.add` | POST | `/v2/fleets/:fleetId/event/:eventId/users/:userId/signup` | `fleet:join` | **unverified** |
 | `fleetEvents.signup.remove` | DELETE | `/v2/fleets/:fleetId/event/:eventId/signup` | `fleet:join` | **unverified** |
 
@@ -69,8 +69,8 @@
 | `moderation.banByUsername` | POST | `/v1/fleets/:fleetId/bans` | `user_ban:write` | **unverified** |
 | `reports.update` | PATCH | `/v2/fleets/:fleetId/reports/:reportId` | `fleet_report:write` | **unverified** |
 | `reports.delete` | DELETE | `/v2/fleets/:fleetId/reports/:reportId` | `fleet_report:write` | **unverified** |
-| `reports.byUser` | GET | `/v2/fleets/:fleetId/users/:userId/reports_by` | `fleet_report:read` | **unverified** |
-| `reports.againstUser` | GET | `/v2/fleets/:fleetId/users/:userId/reports_against` | `fleet_report:read` | **unverified** |
+| `reports.byUser` | GET | `/v2/fleets/:fleetId/users/:userId/reports_by` | `fleet_report:read` | verified |
+| `reports.againstUser` | GET | `/v2/fleets/:fleetId/users/:userId/reports_against` | `fleet_report:read` | verified |
 
 ## player
 
@@ -80,7 +80,7 @@
 | `player.search` | GET | `/v1/user_search` | `user_data:read` | verified |
 | `player.listByFleet` | GET | `/v3/fleets/:fleetId/users` | `user_data:read` | verified |
 | `player.get` | GET | `/v1/fleets/:fleetId/users/:userId` | `user_data:read` | verified |
-| `player.roles` | GET | `/v1/fleets/:fleetId/users/:userId/roles` | `role:read` | **unverified** |
+| `player.roles` | GET | `/v1/fleets/:fleetId/users/:userId/roles` | `role:read` | verified |
 | `user.search` | GET | `/v1/users` | `user_data:read` | **unverified** |
 | `user.list` | GET | `/v2/users` | `global admin` | **unverified** |
 | `user.acceptTos` | PATCH | `/v1/users/:userId/accept_tos` | `own account` | **unverified** |
@@ -144,7 +144,7 @@
 - **`station.delete`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`roles.update`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`roles.assignById`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. The dashboard still uses this route. fleetview found it needs the user to have played in the fleet; roles.assign does not.
-- **`player.roles`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
+- **`player.roles`**: Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.
 - **`user.search`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`user.list`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`user.acceptTos`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
@@ -154,15 +154,15 @@
 - **`moderation.banByUsername`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. duration is in minutes; -1 means permanent.
 - **`reports.update`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`reports.delete`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
-- **`reports.byUser`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
-- **`reports.againstUser`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
+- **`reports.byUser`**: Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.
+- **`reports.againstUser`**: Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.
 - **`fleetEvents.create`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. The event fields go in the QUERY string, not the body. schedule is a cron string, used when recurring is true. The dashboard also sends an empty object as the body.
 - **`fleetEvents.update`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Here the event fields go in the body.
 - **`fleetEvents.delete`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
-- **`fleetEvents.config.get`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
+- **`fleetEvents.config.get`**: Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.
 - **`fleetEvents.config.set`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Same flat dotted-key map as station.config.set.
 - **`fleetEvents.config.delete`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Body is a JSON array of key names.
-- **`fleetEvents.signups`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
+- **`fleetEvents.signups`**: Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.
 - **`fleetEvents.signup.add`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Body is one JSON string: free text the event organiser asked for.
 - **`fleetEvents.signup.remove`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`challenges.list`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. The dashboard only calls this with fleetId "global".

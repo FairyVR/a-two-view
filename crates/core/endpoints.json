@@ -1315,8 +1315,8 @@
     "requiresAuth": true,
     "permission": "role:read",
     "fleetScoped": true,
-    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
-    "status": "unverified"
+    "notes": "Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.",
+    "status": "verified"
   },
   {
     "id": "user.search",
@@ -1594,8 +1594,8 @@
     "requiresAuth": true,
     "permission": "fleet_report:read",
     "fleetScoped": true,
-    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
-    "status": "unverified"
+    "notes": "Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.",
+    "status": "verified"
   },
   {
     "id": "reports.againstUser",
@@ -1627,8 +1627,8 @@
     "requiresAuth": true,
     "permission": "fleet_report:read",
     "fleetScoped": true,
-    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
-    "status": "unverified"
+    "notes": "Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.",
+    "status": "verified"
   },
   {
     "id": "fleetEvents.create",
@@ -1811,8 +1811,8 @@
     "requiresAuth": true,
     "permission": "fleet:join",
     "fleetScoped": true,
-    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
-    "status": "unverified"
+    "notes": "Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.",
+    "status": "verified"
   },
   {
     "id": "fleetEvents.config.set",
@@ -1898,8 +1898,8 @@
     "requiresAuth": true,
     "permission": "fleet:join",
     "fleetScoped": true,
-    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
-    "status": "unverified"
+    "notes": "Seen in the official dashboard's client code on 2026-11-11; GET confirmed live 2026-11-12.",
+    "status": "verified"
   },
   {
     "id": "fleetEvents.signup.add",
