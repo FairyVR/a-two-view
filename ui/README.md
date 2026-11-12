@@ -31,7 +31,8 @@ This serves `ui/` to an ordinary browser and stands in for the app's commands wi
 data from `tools/preview/fixtures/*.json` (one entry per endpoint id; a key like
 `events.station?event_type=netvars` answers only calls with those params). No build, no API key.
 Writes are not sent anywhere: they are listed at the bottom of the page, along with mistakes
-such as a param the registry does not know. Add `?nokeys` to see the no-key state, and
+such as a param the registry does not know. Add `?nokeys` to see the no-key state, `?deny=roles.list,events.fleet` to make those endpoints
+refuse as a weaker key would, and
 `?do=click:<selector>;;type:<selector>=<text>` to run steps before a headless screenshot
 (`?settle` just waits for the page to finish drawing). It does not
 apply the app's content security policy, so check the pack in the real app before merging.
@@ -61,6 +62,7 @@ rejects with a message string on failure. Argument and result fields are camelCa
 | `settings_update` | `{ patch: { uiPack? } }` | The new settings. Changing `uiPack` reloads the window into that pack |
 | `ui_packs_list` | | `[{ id, name, description, contract }]` |
 | `dashboard_open` | | Opens the official dashboard site in its own window |
+| `fleet_logo` | `{ fleetId }` | The fleet's logo as a `data:image/…` URL, or `null`. Only fleets already seen in an API answer (`fleet.list`, `fleet.get`) have one: the app fetches the address the API gave, never one from the pack |
 
 `endpoint_call` details:
 
@@ -74,7 +76,8 @@ rejects with a message string on failure. Argument and result fields are camelCa
   API's own shape, so its fields are snake_case (`fleet_id`, `station_name`) even though
   the command envelope around it is camelCase.
 - A missing permission comes back as **401** with `data.error_name === "Invalid Permissions"`.
-  Never hide an action because you guess the key lacks a scope; let the server answer.
+  Never hide anything on a guess about scopes. Hiding a section is fine once a read for it
+  has answered 401; let the server answer for writes.
 
 ## What a pack can never do
 

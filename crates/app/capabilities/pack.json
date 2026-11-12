@@ -5,6 +5,7 @@
   "permissions": [
     "allow-registry-list",
     "allow-endpoint-call",
+    "allow-fleet-logo",
     "allow-credentials-list",
     "allow-credentials-manage",
     "allow-settings-get",

@@ -45,6 +45,59 @@ export async function api(endpointId, params, body) {
   throw new Error(`The API answered ${res.status}: ${text.slice(0, 300)}`);
 }
 
+// Whether this key may read with one endpoint. Only a 401 "Invalid Permissions" counts as no:
+// any other failure leaves the section visible, and the server answers when it is opened.
+// Answers are kept until the next refresh or key change (forgetAccess).
+const access = new Map();
+export function canRead(endpointId, params) {
+  const credentialId = $('credential').value || null;
+  const key = JSON.stringify([credentialId, endpointId, params]);
+  if (!access.has(key)) {
+    access.set(key, invoke('endpoint_call', { endpointId, credentialId, params }).then(
+      (res) => !(res.status === 401 && res.data?.error_name === 'Invalid Permissions'),
+      () => true,
+    ));
+  }
+  return access.get(key);
+}
+export const forgetAccess = () => access.clear();
+
+// The read each fleet tab needs. As on the official site, a tab the key cannot read is not
+// shown; here that is learned by asking, since an API key's scopes cannot be looked up.
+const TAB_READS = {
+  stations: [['fleet.stations', { page_size: 1 }]],
+  customization: [['fleet.config.get', {}]],
+  players: [['player.listByFleet', { page_size: 1 }]],
+  roles: [['roles.list', {}]],
+  events: [['fleetEvents.list', { limit: 1 }]],
+  'server-events': [['events.fleet', { page_size: 1 }]],
+  moderation: [['reports.list', { limit: 1 }], ['moderation.bans', {}]], // either one is enough
+};
+
+// The tabs this key may see in a fleet. Admin Settings needs `admin`, which grants every
+// scope, so it shows only when every other read is allowed.
+export async function fleetAccess(fleetId) {
+  const entries = await Promise.all(Object.entries(TAB_READS).map(async ([slug, reads]) => {
+    const answers = await Promise.all(reads.map(([id, params]) => canRead(id, { fleetId, ...params })));
+    return [slug, answers.some(Boolean), answers.every(Boolean)];
+  }));
+  const shown = new Set(entries.filter(([, any]) => any).map(([slug]) => slug));
+  if (entries.every(([, , all]) => all)) shown.add('admin-settings');
+  return shown;
+}
+
+// Every fleet this key can open. fleet.list names every public fleet, so each is tried.
+export async function openableFleets() {
+  const fleets = [];
+  for (let page = 1; page <= 20; page++) {
+    const data = await api('fleet.list', { include_config: true, include_stations: true, include_offline_fleets: true, page_size: 64, page });
+    fleets.push(...list(data?.items));
+    if (page >= (Number(data?.page?.pages) || 1)) break;
+  }
+  const open = await Promise.all(fleets.map((item) => canRead('fleet.get', { fleetId: item.fleet_id })));
+  return fleets.filter((_, index) => open[index]);
+}
+
 // Draw the current page again. `refresh` also drops the cached fleet, so it is fetched anew.
 export const rerender = () => window.dispatchEvent(new Event('classic:rerender'));
 export const refresh = () => window.dispatchEvent(new Event('classic:refresh'));
@@ -52,6 +105,17 @@ export const refresh = () => window.dispatchEvent(new Event('classic:refresh'));
 export const show = (...nodes) => $('page').replaceChildren(h('div', { class: 'container' }, ...nodes));
 export const failure = (err) => h('p', { class: 'status bad', role: 'alert', text: message(err) });
 export const loadingBar = (label) => h('progress', { 'aria-label': label });
+// A fleet's logo, fetched by the app (packs may not load remote images). Empty until it arrives.
+export function fleetLogo(fleetId, className) {
+  const img = h('img', { class: className, alt: '', hidden: true });
+  invoke('fleet_logo', { fleetId }).then((src) => {
+    if (typeof src === 'string' && src.startsWith('data:image/')) {
+      img.src = src;
+      img.hidden = false;
+    }
+  }, () => {});
+  return img;
+}
 export const manageKeys = () => invoke('credentials_manage').catch((err) => show(failure(err)));
 export const openDashboard = () => invoke('dashboard_open').catch((err) => show(failure(err)));
 
@@ -63,10 +127,12 @@ export function notBuilt(title) {
   );
 }
 
-// A remembered on/off switch. Changing it redraws the page unless `onchange` is given.
-export function toggle(label, key, onchange = rerender) {
+// A remembered on/off switch, off until first changed unless `start` is true. Changing it
+// redraws the page unless `onchange` is given.
+export function toggle(label, key, onchange = rerender, start = false) {
   const input = h('input', { type: 'checkbox', role: 'switch' });
-  input.checked = prefs.get(key) === '1';
+  const saved = prefs.get(key);
+  input.checked = saved === null ? start : saved === '1';
   input.addEventListener('change', () => {
     prefs.set(key, input.checked ? '1' : '0');
     onchange(input.checked);
@@ -101,8 +167,9 @@ export const tab = (href, selected, ...children) =>
 // The second tab strip, under the fleet's: for the station, event and moderation sections.
 // It is emptied on every navigation, so a page that wants it sets it each time it draws.
 export function subtabs(...tabs) {
-  $('subtabs').replaceChildren(...tabs);
-  $('subtabs').hidden = !tabs.length;
+  const shown = tabs.filter(Boolean); // a hidden tab is passed as false
+  $('subtabs').replaceChildren(...shown);
+  $('subtabs').hidden = !shown.length;
 }
 
 // A modal dialog. `build(close)` returns what goes under the title. Escape closes it.

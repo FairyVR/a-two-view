@@ -66,8 +66,10 @@ bottom border; below 1280px it becomes an "Open Fleet Menu" drawer):
 | Admin Settings | `mdi:security` | `admin` |
 
 Each tab has 1rem padding, a soft grey hover, and a 2px `primary-500` bottom border when
-selected. The official site hides tabs the user lacks the scope for. `classic` shows them
-all, because an API key's scopes cannot be looked up.
+selected. The official site hides tabs the user lacks the scope for. An API key's scopes
+cannot be looked up, so `classic` asks: each tab's read is tried once, and a tab whose read
+answers 401 is hidden. Admin Settings shows only when every other read is allowed (`admin`
+grants all of them). The same goes for the station and moderation tabs.
 
 **Station tab strip** (on station pages, same style): `STATION` + name, then Customization
 (`mdi:palette`), Match History (`mdi:stadium`), Server Events (`mdi:text-long`), Admin
@@ -117,8 +119,10 @@ type and location, station), signup data, move station, create API key.
 
 ## Differences `classic` keeps on purpose
 
-- No Another Axiom logo, artwork or fleet logos. Remote images are blocked by the app's
-  content security policy, and the logo and art are not ours to ship.
+- No Another Axiom logo or artwork: not ours to ship. Fleet logos are shown: the app fetches
+  each from the address the API gives (`fleet_logo`), since packs may not load remote images.
+- The fleet picker shows only fleets this key can open by default (`fleet.list` names every
+  public fleet for an API key); a switch shows them all.
 - "Welcome <name>" uses the API key's label: there is no "who am I" endpoint.
 - Status chips carry a text label for screen readers; the official ones are colour only.
 - Pages that are not built yet say so and offer the official dashboard in a window.

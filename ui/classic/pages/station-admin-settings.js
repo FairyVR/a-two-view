@@ -1,6 +1,6 @@
 // "/fleets/:id/stations/:stationId/admin-settings" : delete or move a station (official node 36;
 // the Move Station dialog is in node 0).
-import { api, confirmDialog, dialog, failure, h, icon, list, loadingBar, refresh, show } from '../lib.js';
+import { api, confirmDialog, dialog, failure, h, icon, loadingBar, openableFleets, refresh, show } from '../lib.js';
 
 export default function stationAdminSettings({ fleetId, stationId }) {
   // After either change the station is gone from this fleet: go back to the table, with the fleet fetched anew.
@@ -20,8 +20,10 @@ export default function stationAdminSettings({ fleetId, stationId }) {
     const select = h('select', { class: 'select' });
     const status = h('div', {}, loadingBar('Loading fleets'));
     const go = h('button', { class: 'btn ghost-primary', type: 'submit', text: 'Move Station', disabled: true });
-    api('fleet.list').then((data) => {
-      const fleets = list(data?.items).sort((a, b) => String(a.fleet_name ?? '').localeCompare(String(b.fleet_name ?? '')));
+    // Only fleets this key can open: fleet.list names every public fleet, and moving a station
+    // into a fleet you cannot manage would leave you unable to see it.
+    openableFleets().then((found) => {
+      const fleets = found.sort((a, b) => String(a.fleet_name ?? '').localeCompare(String(b.fleet_name ?? '')));
       select.replaceChildren(...fleets.map((item) => h('option', { value: item.fleet_id, text: item.fleet_name ?? item.fleet_id })));
       // Start on the current fleet, so an untouched submit is harmless.
       select.value = fleetId;
@@ -43,6 +45,9 @@ export default function stationAdminSettings({ fleetId, stationId }) {
     return h('form', { class: 'form', onsubmit: submit },
       h('p', { text: 'This moves this station to a different fleet. Depending on the fleet you move it into, '
         + 'you may not have permissions to view this station anymore.' }),
+      h('p', { class: 'status', text: 'Afterwards the station runs with that fleet\'s config under its own overrides, '
+        + 'and only people with rights in that fleet can manage it. The move also asks the server to keep station '
+        + 'names unique in that fleet.' }),
       h('label', { class: 'field' }, 'Fleet Name', select),
       status,
       h('footer', {}, h('button', { class: 'btn filled-surface', type: 'button', text: 'Cancel', onclick: close }), go));

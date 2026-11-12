@@ -39,12 +39,29 @@
     if (fixture === undefined && endpoint.method === 'GET') {
       return { ok: false, status: 404, data: { detail: `No preview fixture for ${endpointId}` }, durationMs: 1 };
     }
+    // ?deny=roles.list,events.fleet makes those endpoints refuse, to see what a weaker key sees.
+    if ((new URLSearchParams(location.search).get('deny') ?? '').split(',').includes(endpointId)) {
+      return { ok: false, status: 401, data: { error_name: 'Invalid Permissions', detail: 'Preview: denied by ?deny' }, durationMs: 1 };
+    }
+    // A fixture like { "__status": 401, "body": {...} } answers with that error instead.
+    if (fixture?.__status) return { ok: false, status: fixture.__status, data: structuredClone(fixture.body ?? null), durationMs: 1 };
     return { ok: true, status: 200, data: structuredClone(fixture ?? { success: true }), durationMs: 1 };
+  }
+
+  // Fleet logos: a coloured square drawn from the fleet id, for fleets whose fixture names a logo.
+  async function fleetLogo({ fleetId }) {
+    const { fixtures } = await data;
+    const fleets = [...(fixtures['fleet.list']?.items ?? []), fixtures['fleet.get']].filter(Boolean);
+    if (!fleets.some((fleet) => fleet.fleet_id === fleetId && fleet.config?.logo)) return null;
+    const hue = [...String(fleetId)].reduce((sum, char) => sum + char.charCodeAt(0), 0) * 47 % 360;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" rx="2" fill="hsl(${hue} 70% 55%)"/></svg>`;
+    return `data:image/svg+xml;base64,${btoa(svg)}`;
   }
 
   const commands = {
     registry_list: async () => (await data).registry,
     endpoint_call: endpointCall,
+    fleet_logo: fleetLogo,
     credentials_list: async () => (new URLSearchParams(location.search).has('nokeys') ? [] : [{ id: 'preview', label: 'Preview' }]),
     credentials_manage: async () => note('credentials_manage (opens the key window in the app)'),
     settings_get: async () => ({ uiPack: pack }),

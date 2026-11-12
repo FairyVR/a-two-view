@@ -40,7 +40,9 @@ built. None of it has been tried with a real API key yet.
 - **Never hardcode an API path.** Routes live only in `crates/core/endpoints.json`; look them
   up by id and build URLs with `a2view_core::build_url`.
 - Only mark an endpoint `verified` once its path, method and auth are confirmed live.
-- **Never block an action because permissions are unknown.** The server is the authority.
+- **Never hide anything on a guess about permissions.** The server is the authority. A section
+  may be hidden only after a read for it answered 401 `Invalid Permissions` (`canRead` in
+  `ui/classic/lib.js`); writes are always offered and the server answers.
 - **The pack contract is `ui/README.md`.** A pack may call only what
   `crates/app/capabilities/pack.json` grants. A new command goes in three places: the
   function and `generate_handler!` in `crates/app/src/main.rs`, the list in

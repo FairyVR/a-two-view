@@ -17,7 +17,9 @@
       {
         "fleet_id": "f-1",
         "fleet_name": "Strike",
-        "config": {},
+        "config": {
+          "logo": "https://example.invalid/strike.png"
+        },
         "stations": [
           {
             "station_id": "s-1",
@@ -60,7 +62,8 @@
     "config": {
       "primary_color": "#ff8800",
       "secondary_color": "#8844ff",
-      "is_public": true
+      "is_public": true,
+      "logo": "https://example.invalid/strike.png"
     },
     "stations": [
       {
@@ -94,5 +97,12 @@
         "created": "2026-11-11T23:50:00Z"
       }
     ]
+  },
+  "fleet.get?fleetId=f-2": {
+    "__status": 401,
+    "body": {
+      "error_name": "Invalid Permissions",
+      "detail": "Preview: this key lacks the permission."
+    }
   }
 }
