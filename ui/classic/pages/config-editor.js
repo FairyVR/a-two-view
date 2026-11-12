@@ -119,6 +119,7 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
   let vars = {};
   let gamemodes = {};
   let raw = false;
+  let rawValid = true; // false while the raw JSON box holds text that is not a key map
   let picked = '';
   let copied = null;
   const open = new Set();
@@ -312,13 +313,13 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
         return v && typeof v === 'object' && !Array.isArray(v) ? v : null; // only a key map can be a config
       } catch { return null; }
     };
-    const check = () => { valid.checked = !!parse(); };
+    const check = () => { rawValid = valid.checked = !!parse(); };
     check();
     area.addEventListener('input', check);
     area.addEventListener('change', () => { const v = parse(); if (v) { config = flatten(v); changed(); } });
     return [
       h('div', {}, h('button', { class: 'btn ghost-primary', type: 'button', text: 'Back to full editor',
-        onclick: () => { raw = false; draw(); } })),
+        onclick: () => { raw = false; rawValid = true; draw(); } })),
       h('label', { class: 'toggle' }, valid, 'Is Valid JSON'),
       area,
     ];
@@ -326,6 +327,7 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
 
   async function reload() {
     body.replaceChildren(loadingBar('Loading config'));
+    body.inert = false;
     saveButton.disabled = true;
     try {
       const [data, events] = await Promise.all([load(), netvars ? netvars().catch(() => null) : null]);
@@ -343,20 +345,32 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
   }
 
   async function submit() {
+    // The last valid draft is not what the box shows, so it must not be sent.
+    if (raw && !rawValid) return status.replaceChildren(failure('The raw JSON is not valid. Fix it before saving.'));
     const diff = configDiff(original, config);
     const setting = Object.keys(diff.set).length;
     if (!setting && !diff.remove.length) return status.replaceChildren(h('p', { class: 'status', text: 'No changes to save.' }));
     saveButton.disabled = true;
+    body.inert = true; // edits made now would be lost by the reload after saving
     status.replaceChildren(h('p', { class: 'status', text: 'Saving…' }));
     try {
-      await Promise.all([setting && save(diff.set), diff.remove.length && remove(diff.remove)]);
+      // One write at a time, moving the baseline after each, so a retry after a half-done save
+      // sends what the server still lacks instead of what it already has.
+      if (setting) {
+        await save(diff.set);
+        for (const key of Object.keys(diff.set)) original[key] = structuredClone(config[key]);
+      }
+      if (diff.remove.length) {
+        await remove(diff.remove);
+        for (const key of diff.remove) delete original[key];
+      }
       if (!fresh()) return;
       status.replaceChildren(h('p', { class: 'status', text: 'Saved.' }));
       await reload();
       if (fresh()) onsaved?.();
     } catch (err) {
       // Edits are kept; both writes are safe to repeat.
-      if (fresh()) { status.replaceChildren(failure(err)); saveButton.disabled = false; }
+      if (fresh()) { status.replaceChildren(failure(err)); saveButton.disabled = false; body.inert = false; }
     }
   }
 

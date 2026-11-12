@@ -35,17 +35,20 @@ export default function serverEvents({ fleetId, stationId, fresh }) {
     h('p', { class: 'st-center', text: 'Raw view of all events that have been uploaded by the server.' }),
     h('div', { class: 'st-actions st-end' }, refreshButton(() => { page = 1; load(); })),
   ];
+  let ticket = 0;
   async function load() {
+    const current = ++ticket;
+    const latest = () => fresh() && current === ticket; // a later Refresh or page change wins
     show(...top, loadingBar('Loading server events'));
     let data;
     try {
       const paging = { page_size: limit, page };
       data = await (stationId ? api('events.station', { stationId, ...paging }) : api('events.fleet', { fleetId, ...paging }));
     } catch (err) {
-      if (fresh()) show(...top, failure(err));
+      if (latest()) show(...top, failure(err));
       return;
     }
-    if (!fresh()) return;
+    if (!latest()) return;
     const rows = list(data?.items).map((event) => row(fleetId, event));
     const size = h('select', { class: 'select', onchange: (event) => { limit = Number(event.target.value); page = 1; load(); } },
       amounts.map((amount) => h('option', { value: amount, text: amount })));
