@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fleet-logo"
+description = "Enables the fleet_logo command without any pre-configured scope."
+commands.allow = ["fleet_logo"]
+
+[[permission]]
+identifier = "deny-fleet-logo"
+description = "Denies the fleet_logo command without any pre-configured scope."
+commands.deny = ["fleet_logo"]

@@ -1,7 +1,7 @@
 // Classic: mirrors the official A2 station dashboard. This file is the router and start-up;
 // each page is a file in pages/. Layout notes and what each official page does are in
 // vault/Design/Dashboard Reference.md.
-import { $, api, failure, h, icon, invoke, loadingBar, manageKeys, openDashboard, prefs, show, subtabs, tab } from './lib.js';
+import { $, api, failure, fleetRefused, forgetAccess, h, icon, invoke, loadingBar, manageKeys, openDashboard, prefs, show, subtabs, tab } from './lib.js';
 import home, { resetHome } from './pages/home.js';
 import overview from './pages/overview.js';
 import stations from './pages/stations.js';
@@ -36,18 +36,27 @@ let keySignature = '';
 let fleet = null; // { id, data } for the fleet being viewed
 let renderId = 0;
 
-function renderTabs(base, current, name) {
+// `hidden` is the set from fleetRefused: every tab shows until its read is refused.
+function renderTabs(base, current, name, hidden) {
   $('tabs').replaceChildren(
     h('a', { class: 'tab', href: '#/', 'aria-label': 'All fleets', title: 'All fleets' }, icon('home')),
     tab(base, !current, h('span', { class: 'eyebrow', text: 'Fleet' }), h('span', { class: 'gradient', text: name ?? '…' })),
-    ...FLEET_TABS.map(([slug, label, glyph]) => tab(`${base}/${slug}`, current === slug, icon(glyph), label)),
+    // The open tab stays, so a link straight to a page this key cannot read still shows where it is.
+    ...FLEET_TABS.filter(([slug]) => slug === current || !hidden?.has(slug))
+      .map(([slug, label, glyph]) => tab(`${base}/${slug}`, current === slug, icon(glyph), label)),
   );
   $('tabs').hidden = false;
 }
 
 async function fleetView(id, current, rest, fresh) {
   const base = `#/fleets/${encodeURIComponent(id)}`;
-  renderTabs(base, current, fleet?.id === id ? fleet.data?.fleet_name : null);
+  let hidden = null;
+  const drawTabs = () => renderTabs(base, current, fleet?.id === id ? fleet.data?.fleet_name : null, hidden);
+  drawTabs();
+  fleetRefused(id).then((set) => {
+    hidden = set;
+    if (fresh()) drawTabs();
+  });
   if (fleet?.id !== id) {
     show(loadingBar('Loading fleet'));
     try {
@@ -58,7 +67,7 @@ async function fleetView(id, current, rest, fresh) {
       if (fresh()) show(failure(err));
       return;
     }
-    renderTabs(base, current, fleet.data.fleet_name);
+    drawTabs();
   }
   const page = current ? FLEET_TABS.find(([slug]) => slug === current)?.[3] : overview;
   if (!page) return show(failure('There is no such page.'));
@@ -108,6 +117,7 @@ async function loadKeys() {
 
 function refresh() {
   fleet = null;
+  forgetAccess();
   route();
 }
 

@@ -5,6 +5,7 @@ fn main() {
     let commands = tauri_build::AppManifest::new().commands(&[
         "registry_list",
         "endpoint_call",
+        "fleet_logo",
         "credentials_list",
         "credentials_manage",
         "credential_add",

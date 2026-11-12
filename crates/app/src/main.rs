@@ -8,6 +8,7 @@
 mod http;
 #[cfg(test)]
 mod live;
+mod logos;
 mod store;
 
 use serde::{Deserialize, Serialize};
@@ -119,6 +120,7 @@ fn registry_list() -> &'static [a2view_core::Endpoint] {
 async fn endpoint_call<R: Runtime>(
     app: AppHandle<R>,
     client: State<'_, reqwest::Client>,
+    logos: State<'_, logos::Logos>,
     endpoint_id: String,
     credential_id: Option<String>,
     params: Option<BTreeMap<String, Value>>,
@@ -150,7 +152,7 @@ async fn endpoint_call<R: Runtime>(
     };
     // The base URL is fixed on purpose: if a pack could change it, it could send the key anywhere.
     let base = a2view_core::DEFAULT_BASE_URL;
-    http::call(
+    let result = http::call(
         &client,
         base,
         endpoint,
@@ -158,7 +160,20 @@ async fn endpoint_call<R: Runtime>(
         &args,
         body.as_ref(),
     )
-    .await
+    .await?;
+    if result.ok {
+        logos.learn(&result.data);
+    }
+    Ok(result)
+}
+
+/// A fleet's logo as a data: URL, or null. Only fleets already seen in an API answer have one.
+#[tauri::command]
+async fn fleet_logo(
+    logos: State<'_, logos::Logos>,
+    fleet_id: String,
+) -> Result<Option<String>, String> {
+    Ok(logos.get(&fleet_id).await)
 }
 
 #[tauri::command]
@@ -260,9 +275,11 @@ async fn credential_remove<R: Runtime>(app: AppHandle<R>, id: String) -> Result<
 fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
         .manage(http::client())
+        .manage(logos::Logos::new())
         .invoke_handler(tauri::generate_handler![
             registry_list,
             endpoint_call,
+            fleet_logo,
             credentials_list,
             credentials_manage,
             credential_add,
@@ -382,6 +399,9 @@ mod tests {
         for pack in packs {
             assert_eq!(pack["contract"], CONTRACT, "{pack}");
         }
+
+        // Allowed, so it gets as far as asking for its missing fleet id.
+        assert!(!denied(invoke(&main, "fleet_logo", LOCAL)));
     }
 
     #[test]
@@ -405,6 +425,7 @@ mod tests {
         for cmd in [
             "registry_list",
             "endpoint_call",
+            "fleet_logo",
             "credentials_list",
             "credential_add",
         ] {

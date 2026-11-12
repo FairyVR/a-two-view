@@ -1,0 +1,269 @@
+//! Fleet logos. Packs may not load remote images: the content security policy blocks them,
+//! because an image address chosen by a pack could carry data out. So the app fetches a
+//! fleet's logo itself, and only from the address the API gave for that fleet. A pack passes
+//! a fleet id, never an address.
+
+use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+const MAX_BYTES: usize = 2 * 1024 * 1024;
+const KINDS: [&str; 5] = [
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+    "image/svg+xml",
+];
+
+/// A failed fetch is tried again after this long, so a host that was briefly down recovers.
+const RETRY_AFTER: Duration = Duration::from_secs(600);
+
+struct Entry {
+    address: String,
+    image: Option<String>,
+    failed_at: Option<Instant>,
+}
+
+pub struct Logos {
+    /// Fleet id → its logo address as last seen in an API answer, and what fetching it gave.
+    entries: Mutex<HashMap<String, Entry>>,
+    client: reqwest::Client,
+}
+
+impl Logos {
+    pub fn new() -> Self {
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            // Image hosts redirect to CDNs; no key is ever sent here, but stay on https.
+            .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                if attempt.url().scheme() == "https" && attempt.previous().len() < 5 {
+                    attempt.follow()
+                } else {
+                    attempt.stop()
+                }
+            }))
+            .user_agent(concat!("a2view/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .expect("HTTP client settings are valid");
+        Self {
+            entries: Mutex::default(),
+            client,
+        }
+    }
+
+    /// Notes the logo address of every fleet in an API answer (fleet.list, fleet.get). A fleet
+    /// answer that carries its config but no https logo forgets the old one.
+    pub fn learn(&self, data: &Value) {
+        match data {
+            Value::Object(map) => {
+                if let (Some(Value::String(id)), Some(_), Some(config)) = (
+                    map.get("fleet_id"),
+                    map.get("fleet_name"),
+                    map.get("config"),
+                ) {
+                    let logo = config
+                        .get("logo")
+                        .and_then(Value::as_str)
+                        .filter(|l| l.starts_with("https://"));
+                    let mut entries = self.entries.lock().unwrap();
+                    match logo {
+                        Some(logo) if entries.get(id).is_some_and(|e| e.address == logo) => {}
+                        Some(logo) => {
+                            let entry = Entry {
+                                address: logo.to_string(),
+                                image: None,
+                                failed_at: None,
+                            };
+                            entries.insert(id.clone(), entry);
+                        }
+                        None => {
+                            entries.remove(id);
+                        }
+                    }
+                }
+                map.values().for_each(|v| self.learn(v));
+            }
+            Value::Array(items) => items.iter().for_each(|v| self.learn(v)),
+            _ => {}
+        }
+    }
+
+    /// The fleet's logo as a data: URL, or None if the API named none or it could not be fetched.
+    pub async fn get(&self, fleet_id: &str) -> Option<String> {
+        let address = {
+            let entries = self.entries.lock().unwrap();
+            let entry = entries.get(fleet_id)?;
+            if entry.image.is_some() || entry.failed_at.is_some_and(|t| t.elapsed() < RETRY_AFTER) {
+                return entry.image.clone();
+            }
+            entry.address.clone()
+        };
+        let image = fetch(&self.client, &address).await;
+        // Use the answer only if the fleet still has this address: it may have changed meanwhile.
+        match self.entries.lock().unwrap().get_mut(fleet_id) {
+            Some(entry) if entry.address == address => {
+                entry.failed_at = image.is_none().then(Instant::now);
+                entry.image = image.clone();
+                image
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Whether the bytes start the way a file of that type does, so a mislabelled file is refused.
+fn looks_like(kind: &str, bytes: &[u8]) -> bool {
+    match kind {
+        "image/png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "image/jpeg" => bytes.starts_with(b"\xff\xd8\xff"),
+        "image/gif" => bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a"),
+        "image/webp" => bytes.len() > 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP",
+        "image/svg+xml" => {
+            let head =
+                String::from_utf8_lossy(&bytes[..bytes.len().min(1024)]).to_ascii_lowercase();
+            head.trim_start_matches('\u{feff}')
+                .trim_start()
+                .starts_with('<')
+                && head.contains("<svg")
+        }
+        _ => false,
+    }
+}
+
+async fn fetch(client: &reqwest::Client, address: &str) -> Option<String> {
+    let mut response = client.get(address).send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let kind = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .next()?
+        .trim()
+        .to_ascii_lowercase();
+    if !KINDS.contains(&kind.as_str()) {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        bytes.extend_from_slice(&chunk);
+        if bytes.len() > MAX_BYTES {
+            return None;
+        }
+    }
+    if !looks_like(&kind, &bytes) {
+        return None;
+    }
+    Some(format!("data:{kind};base64,{}", base64(&bytes)))
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
+        for i in 0..4 {
+            out.push(if i <= chunk.len() {
+                TABLE[(n >> (18 - 6 * i) & 63) as usize] as char
+            } else {
+                '='
+            });
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    #[test]
+    fn base64_matches_the_standard() {
+        let cases = [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+        ];
+        for (plain, encoded) in cases {
+            assert_eq!(base64(plain.as_bytes()), encoded);
+        }
+    }
+
+    #[test]
+    fn only_fleet_logos_given_over_https_are_learned_and_removed_ones_are_forgotten() {
+        let logos = Logos::new();
+        logos.learn(&json!({ "items": [
+            { "fleet_id": "a", "fleet_name": "A", "config": { "logo": "https://img.example/a.png" } },
+            { "fleet_id": "b", "fleet_name": "B", "config": { "logo": "http://img.example/b.png" } },
+            // A station's config also has a logo, but it is not the fleet's.
+            { "fleet_id": "c", "station_id": "s", "config": { "logo": "https://img.example/c.png" } },
+        ]}));
+        let address = |id: &str| {
+            logos
+                .entries
+                .lock()
+                .unwrap()
+                .get(id)
+                .map(|e| e.address.clone())
+        };
+        assert_eq!(address("a").as_deref(), Some("https://img.example/a.png"));
+        assert!(address("b").is_none() && address("c").is_none());
+        logos.learn(&json!({ "fleet_id": "a", "fleet_name": "A", "config": null }));
+        assert!(address("a").is_none());
+    }
+
+    #[test]
+    fn mislabelled_files_are_refused() {
+        assert!(looks_like("image/png", b"\x89PNG\r\n\x1a\nrest"));
+        assert!(!looks_like("image/png", b"<html>"));
+        assert!(looks_like(
+            "image/svg+xml",
+            b"\xef\xbb\xbf  <?xml version=\"1.0\"?><svg></svg>"
+        ));
+        assert!(!looks_like("image/svg+xml", b"just text"));
+    }
+
+    async fn serve_once(head: &'static str, body: &'static [u8]) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}/logo", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0; 1024];
+            let _ = socket.read(&mut request).await;
+            let reply = format!(
+                "HTTP/1.1 200 OK\r\n{head}content-length: {}\r\n\r\n",
+                body.len()
+            );
+            socket.write_all(reply.as_bytes()).await.unwrap();
+            socket.write_all(body).await.unwrap();
+        });
+        address
+    }
+
+    #[tokio::test]
+    async fn images_become_data_urls_and_other_files_are_refused() {
+        let client = reqwest::Client::new();
+        let png = serve_once("content-type: image/png\r\n", b"\x89PNG\r\n\x1a\n").await;
+        assert_eq!(
+            fetch(&client, &png).await.as_deref(),
+            Some("data:image/png;base64,iVBORw0KGgo=")
+        );
+        let fake = serve_once("content-type: image/png\r\n", b"foo").await;
+        assert_eq!(fetch(&client, &fake).await, None);
+        let html = serve_once("content-type: text/html\r\n", b"<script>").await;
+        assert_eq!(fetch(&client, &html).await, None);
+    }
+}
