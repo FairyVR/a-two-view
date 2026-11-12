@@ -1,15 +1,9 @@
 import { api, failure, h, list, loadingBar, rerender } from '../lib.js';
 import { assign, button, cell, confirmChange, field, nameSearch, peopleDialog, table } from './player-ui.js';
 
-// These are fleet scopes shown in the saved dashboard and documented in API Discovery.
-const PERMISSIONS = `admin fleet:join fleet:read fleet:write fleet_config:read fleet_config:write
-fleet_report:read fleet_report:write station:read station:write station:create station:delete
-station_config:read station_config:write custom_config:write config_netvars:write user_data:read
-user_kick user_permissions:read user_roles:read user_roles:write user_ban:write user_ban:revoke
-user_ban:update user_ban_short:write user:create user:delete role:read role:write record_entry:write
-server_event:read server_event:write station:key:create`.split(/\s+/);
+import { PERMISSIONS } from './role-permissions.js';
 
-export function roleDialog({ fleetId, fresh }, role = {}) {
+export function roleDialog({ fleetId, base, fresh }, role = {}) {
   peopleDialog(role.role_id ? `Modify ${role.role_name} Role` : 'Create New Role', fresh, (close, alive) => {
     let roleId = role.role_id;
     let busy = false;
@@ -68,7 +62,7 @@ export function roleDialog({ fleetId, fresh }, role = {}) {
         }
         await api('roles.updatePermissions', { fleetId, roleId }, { permissions: [...permissions] });
         if (!alive()) return;
-        close(); rerender();
+        close(); location.hash = `${base}/roles/${encodeURIComponent(roleId)}`;
       } catch (err) {
         if (!alive()) return;
         status.replaceChildren(failure(err), h('p', { text: 'Some changes may have saved. Retry to finish or close and refresh.' }));
@@ -107,7 +101,7 @@ export function roleDialog({ fleetId, fresh }, role = {}) {
         busy = false; controls.disabled = false;
       }), members);
       loadMembers();
-    } else controls.append(h('p', { text: 'Create the role, then re-open this modal to add players to the role.' }));
+    } else controls.append(h('p', { text: 'Create the role to open its page and add players.' }));
     controls.append(h('footer', {}, roleId && button('Delete Role', () => confirmChange('Delete Role',
       `Delete ${role.role_name}? This removes the role from all its players.`, async () => {
         await api('roles.delete', { fleetId, roleId });
