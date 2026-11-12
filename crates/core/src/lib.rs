@@ -3,7 +3,7 @@
 //! Every route lives as data in `endpoints.json`. Nothing else in the app may hardcode an
 //! API path: look the endpoint up by id and build the URL with [`build_url`].
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -13,7 +13,7 @@ pub const DEFAULT_BASE_URL: &str = "https://api.oriondrift.net";
 /// The API reads the key from this header. It is NOT `Authorization: Bearer`.
 pub const AUTH_HEADER: &str = "x-api-key";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
     Verified,
@@ -21,14 +21,14 @@ pub enum Status {
     Deprecated,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ParamIn {
     Path,
     Query,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Param {
     pub name: String,
@@ -39,7 +39,7 @@ pub struct Param {
     pub example: Option<Value>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Endpoint {
     /// Stable id, dot-namespaced by module, e.g. `fleet.list`.

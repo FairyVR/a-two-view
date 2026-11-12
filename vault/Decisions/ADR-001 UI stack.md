@@ -40,7 +40,17 @@ web files, where Dioxus would compile every UI into the binary.
 
 ### Starting command contract
 
-Proposed by Codex in review (2026-11-11). Version it from the first release.
+Proposed by Codex in review (2026-11-11). **Built on 2026-11-11 as contract version 1; the
+reference is now `ui/README.md`.** What changed while building it:
+
+- `endpoint_call` takes one `params` object for path and query values, since the registry
+  already says which is which.
+- `credential_import` / `credential_remove` became one `credentials_manage`, which opens the
+  app-owned key window. Packs cannot remove keys either.
+- Settings hold only the selected pack. The API host is not a setting: a pack that could
+  change it could send the key to another server.
+
+The original proposal:
 
 | Command | Does |
 | --- | --- |

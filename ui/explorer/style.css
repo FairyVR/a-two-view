@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9; --panel: #ffffff; --border: #c9ced8; --text: #1b1f27; --dim: #535b6b;
+  --accent: #0b62d6; --bad: #b3261e; --warn: #8a5300;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15171c; --panel: #1d2027; --border: #3a3f4b; --text: #e8eaf0; --dim: #a3aab8; --accent: #7ab0ff; --bad: #ff8a80; --warn: #f5c451; }
+}
+* { box-sizing: border-box; }
+/* Without this, the display rules below would un-hide elements that have the hidden attribute. */
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: grid; grid-template-columns: minmax(260px, 360px) 1fr; background: var(--bg); color: var(--text); font: 14px/1.5 ui-monospace, "DejaVu Sans Mono", monospace; }
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--border); }
+aside header, .search { padding: 12px; }
+aside header { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
+h1 { margin: 0; font-size: 15px; }
+h2 { margin: 0; font-size: 16px; }
+.search input { display: block; width: 100%; margin-top: 4px; }
+#endpoints { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+#endpoints button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; border-bottom: 1px solid var(--border); background: none; padding: 8px 12px; }
+#endpoints button[aria-current="true"] { background: var(--bg); box-shadow: inset 3px 0 var(--accent); }
+#endpoints small { display: block; color: var(--dim); overflow-wrap: anywhere; }
+.unverified { color: var(--warn); }
+main { padding: 20px; overflow: auto; min-width: 0; }
+form { display: grid; gap: 12px; justify-items: start; }
+#route { margin: 0; font-weight: bold; overflow-wrap: anywhere; }
+#description, #notes, #empty, #status { margin: 0; color: var(--dim); max-width: 80ch; }
+fieldset { border: 1px solid var(--border); border-radius: 6px; display: grid; gap: 8px; min-width: min(100%, 420px); }
+fieldset label, #body-label { display: grid; gap: 4px; }
+#body-label, textarea { width: 100%; max-width: 80ch; }
+input, select, textarea, button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+button { cursor: pointer; }
+#send { background: var(--accent); color: var(--panel); border-color: var(--accent); font-weight: bold; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#status.bad { color: var(--bad); }
+pre { margin: 12px 0 0; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre:empty { display: none; }

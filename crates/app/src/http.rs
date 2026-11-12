@@ -1,0 +1,195 @@
+//! Sends one registry endpoint to the API. The key is added here and never returned.
+
+use a2view_core::{AUTH_HEADER, Endpoint, build_url};
+use reqwest::header::HeaderValue;
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallResult {
+    /// True for a 2xx status.
+    pub ok: bool,
+    pub status: u16,
+    /// The parsed JSON body, or the raw text when the body is not JSON.
+    pub data: Value,
+    pub duration_ms: u64,
+}
+
+pub fn client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        // A redirect would resend `x-api-key` to wherever the server points.
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent(concat!("a2view/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .expect("HTTP client settings are valid")
+}
+
+pub async fn call(
+    client: &reqwest::Client,
+    base: &str,
+    endpoint: &Endpoint,
+    key: Option<&str>,
+    args: &BTreeMap<String, String>,
+    body: Option<&Value>,
+) -> Result<CallResult, String> {
+    let url = build_url(base, endpoint, args)?;
+    let method = reqwest::Method::from_bytes(endpoint.method.as_bytes())
+        .map_err(|_| format!("{}: bad method {:?}", endpoint.id, endpoint.method))?;
+
+    let mut request = client.request(method, url);
+    if let Some(key) = key {
+        let mut value =
+            HeaderValue::from_str(key).map_err(|_| "The API key has invalid characters.")?;
+        value.set_sensitive(true); // keeps it out of debug output
+        request = request.header(AUTH_HEADER, value);
+    }
+    if let Some(body) = body {
+        request = request.json(body);
+    }
+
+    let started = Instant::now();
+    let response = request.send().await.map_err(|e| unreachable_api(&e))?;
+    let status = response.status();
+    let text = response
+        .text()
+        .await
+        .map_err(|e| format!("Could not read the response: {e}"))?;
+    Ok(CallResult {
+        ok: status.is_success(),
+        status: status.as_u16(),
+        data: serde_json::from_str(&text).unwrap_or(Value::String(text)),
+        duration_ms: started.elapsed().as_millis() as u64,
+    })
+}
+
+/// reqwest's own message stops at "error sending request"; the reason (DNS, TLS
+/// certificate, refused connection) is at the bottom of the source chain.
+fn unreachable_api(error: &reqwest::Error) -> String {
+    let mut cause: &dyn std::error::Error = error;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    format!("Could not reach the API: {cause}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// One-shot HTTP server: answers the first request with `response` and hands back
+    /// what the client sent.
+    async fn serve_once(response: &'static str) -> (String, tokio::task::JoinHandle<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let handle = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            let mut buf = [0u8; 1024];
+            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = socket.read(&mut buf).await.unwrap();
+                request.extend_from_slice(&buf[..n]);
+            }
+            socket.write_all(response.as_bytes()).await.unwrap();
+            String::from_utf8_lossy(&request).to_lowercase()
+        });
+        (base, handle)
+    }
+
+    fn args(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn sends_the_key_header_and_parses_json() {
+        let (base, server) = serve_once(
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 12\r\n\
+             connection: close\r\n\r\n{\"items\":[]}",
+        )
+        .await;
+        let endpoint = a2view_core::find("fleet.stations").unwrap();
+        let result = call(
+            &client(),
+            &base,
+            endpoint,
+            Some("aaa.bbb.ccc"),
+            &args(&[("fleetId", "f1"), ("page", "2")]),
+            None,
+        )
+        .await
+        .unwrap();
+
+        assert!(result.ok);
+        assert_eq!(result.status, 200);
+        assert_eq!(result.data, serde_json::json!({ "items": [] }));
+        let request = server.await.unwrap();
+        assert!(
+            request.starts_with("get /v2/fleets/f1/stations?page=2 http/1.1"),
+            "{request}"
+        );
+        assert!(request.contains("x-api-key: aaa.bbb.ccc"), "{request}");
+    }
+
+    #[tokio::test]
+    async fn error_status_with_a_non_json_body_is_returned_not_thrown() {
+        let (base, server) = serve_once(
+            "HTTP/1.1 401 Unauthorized\r\ncontent-length: 4\r\nconnection: close\r\n\r\nnope",
+        )
+        .await;
+        let endpoint = a2view_core::find("fleet.list").unwrap();
+        let result = call(&client(), &base, endpoint, None, &args(&[]), None)
+            .await
+            .unwrap();
+
+        assert!(!result.ok);
+        assert_eq!(result.status, 401);
+        assert_eq!(result.data, Value::String("nope".into()));
+        assert!(!server.await.unwrap().contains("x-api-key"));
+    }
+
+    #[tokio::test]
+    async fn an_unreachable_server_is_an_error_that_says_why() {
+        let endpoint = a2view_core::find("fleet.list").unwrap();
+        let error = call(
+            &client(),
+            "http://127.0.0.1:1",
+            endpoint,
+            None,
+            &args(&[]),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert!(error.starts_with("Could not reach the API: "), "{error}");
+        assert!(!error.contains("error sending request"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn redirects_are_not_followed() {
+        let (base, _server) = serve_once(
+            "HTTP/1.1 302 Found\r\nlocation: http://127.0.0.1:1/steal\r\ncontent-length: 0\r\n\
+             connection: close\r\n\r\n",
+        )
+        .await;
+        let endpoint = a2view_core::find("fleet.list").unwrap();
+        let result = call(
+            &client(),
+            &base,
+            endpoint,
+            Some("aaa.bbb.ccc"),
+            &args(&[]),
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.status, 302);
+    }
+}

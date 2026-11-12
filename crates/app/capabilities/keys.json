@@ -1,0 +1,10 @@
+{
+  "identifier": "keys",
+  "description": "The app-owned API key window. Only this window may add or remove keys.",
+  "windows": ["keys"],
+  "permissions": [
+    "allow-credentials-list",
+    "allow-credential-add",
+    "allow-credential-remove"
+  ]
+}

@@ -15,3 +15,6 @@ vault/.obsidian/cache
 vault/.trash/
 
 .claude/
+
+# Tauri build output (generated ACL schemas)
+crates/app/gen/

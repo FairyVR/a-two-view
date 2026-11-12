@@ -1,0 +1,5 @@
+{
+  "name": "Endpoint Explorer",
+  "description": "Browse every API endpoint in the registry and call it by hand.",
+  "contract": 1
+}

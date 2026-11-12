@@ -27,12 +27,12 @@ Every page fleetview has today. Tick one when A-Two-View can replace it.
 - [ ] Config Editor
 
 ## Developer
-- [ ] Endpoint Explorer
+- [x] Endpoint Explorer (the `explorer` UI pack)
 - [ ] Dev Mode (request log)
 - [ ] Logs
 
 ## System
-- [ ] API Keys (encrypted vault, key test, permission probing)
+- [ ] API Keys: storage in the OS keyring is done; key test and permission probing are not
 - [ ] Settings (themes, base URL)
 - [ ] Danger Zone
 
@@ -44,3 +44,8 @@ Every page fleetview has today. Tick one when A-Two-View can replace it.
 ## Already ported
 - [x] Endpoint registry (34 endpoints) → `crates/core/endpoints.json`
 - [x] URL building with encoded path params → `a2view_core::build_url`
+- [x] Calling any registry endpoint with a stored key → `endpoint_call`
+
+## New in A-Two-View (not in fleetview)
+- [x] Swappable UI packs (`ui/README.md`)
+- [x] Official dashboard in an in-app window (untested against the live site)

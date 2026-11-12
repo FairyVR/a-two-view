@@ -4,9 +4,10 @@ A Rust desktop client for **Orion Drift (A2)** fleets and stations: a faster, fa
 customizable alternative to the official dashboard. Successor to
 [fleetview](https://github.com/FairyVR/fleetview).
 
-> **Status: early setup.** The API core exists and is tested. There is no app window yet.
+> **Status: app shell.** The window, key storage, API calls and UI switching work. The
+> default UI is a placeholder until the official dashboard's design has been captured.
 
-## Plan
+## How it works
 
 - **Tauri 2**: Rust handles every API call and keeps keys out of the interface.
 - **UI packs**: the interface is swappable, so very different UIs can exist side by side.
@@ -20,26 +21,29 @@ customizable alternative to the official dashboard. Successor to
 | Path | What |
 | --- | --- |
 | `crates/core` | Endpoint registry and URL building (no UI, no network) |
+| `crates/app` | The Tauri desktop shell: window, commands, HTTP, key storage |
+| `ui/` | UI packs (`classic`, `explorer`). See [`ui/README.md`](ui/README.md) to make one |
 | `vault/` | Obsidian vault: goals, API findings, design reference, decisions |
 | `AGENTS.md` | Rules for AI agents working on the repo |
 
 ## Developing
 
-Install Rust with [rustup](https://rustup.rs), then:
+Install Rust with [rustup](https://rustup.rs). On Linux, also install WebKit:
 
 ```sh
+sudo apt install libwebkit2gtk-4.1-dev
+```
+
+Then:
+
+```sh
+cargo run -p a2view      # launch the app
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md   # after editing endpoints.json
 ```
 
 Open `vault/` in Obsidian ("Open folder as vault") for the project notes. Start at `Home`.
-
-The Tauri app will also need WebKit on Linux:
-
-```sh
-sudo apt install libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
-```
 
 ## The API
 

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>API keys</title>
+    <link rel="stylesheet" href="keys.css" />
+  </head>
+  <body>
+    <h1>API keys</h1>
+    <p>Keys are stored in your system keyring and never shown to the interface again.</p>
+    <ul id="keys"></ul>
+    <form id="add">
+      <h2>Add a key</h2>
+      <label>Name <input id="label" required maxlength="64" autocomplete="off" placeholder="e.g. Strike admin" /></label>
+      <label>API key <input id="key" type="password" required autocomplete="off" spellcheck="false" /></label>
+      <button type="submit">Save key</button>
+    </form>
+    <p id="status" role="status"></p>
+    <script src="keys.js"></script>
+  </body>
+</html>
