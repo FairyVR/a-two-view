@@ -1,5 +1,7 @@
 import { api, failure, h, list, loadingBar, refreshButton, rerender, show } from '../lib.js';
-import { assign, button, cell, chips, field, heading, nameSearch, peopleDialog, playerLink, table } from './player-ui.js';
+import { assign, button, chips, field, heading, nameSearch, peopleDialog, playerLink, table } from './player-ui.js';
+
+import { roleBulk } from './role-bulk.js';
 
 export default async function rolePlayers({ fleetId, base, fresh }) {
   show(heading('Users with Roles on this Fleet'), loadingBar('Loading role players'));
@@ -36,58 +38,76 @@ export default async function rolePlayers({ fleetId, base, fresh }) {
 
 export function addPlayersDialog({ fleetId, fresh }, selectedRole) {
   peopleDialog('Add Players to Role', fresh, (close, alive) => {
-    const status = h('div', { role: 'status' });
-    const results = h('div');
-    const select = h('select', { class: 'input', 'aria-label': 'Pick role to add' },
-      h('option', { value: '', text: '-- Select a role --' }));
-    const bulk = h('textarea', { class: 'input', rows: 5,
-      placeholder: 'Enter a list of usernames separated by a comma or newline...' });
-    const controls = h('fieldset', { class: 'form people-controls' });
     let changed = false;
     let busy = false;
-    async function add(names) {
-      if (busy || !alive()) return;
-      if (!select.value) { status.replaceChildren(failure('Select a role first.')); return; }
-      const roleId = select.value;
-      busy = true;
-      controls.disabled = true;
-      status.replaceChildren(loadingBar('Adding players'));
-      const rows = [];
-      for (const username of [...new Set(names.map((name) => name.trim()).filter(Boolean))]) {
-        try {
-          await assign(fleetId, { username }, roleId);
-          if (!alive()) return;
-          changed = true;
-          rows.push(h('tr', {}, cell(rows.length + 1), cell(username), cell('Added')));
-        } catch (err) {
-          if (!alive()) return;
-          rows.push(h('tr', {}, cell(rows.length + 1), cell(username), h('td', {}, failure(err))));
-        }
-        results.replaceChildren(table(['', 'Username', 'Success'], rows));
-      }
-      status.replaceChildren();
-      controls.disabled = false;
-      busy = false;
+    let ticket = 0;
+    let members = [];
+    const status = h('div', { role: 'status' });
+    const select = h('select', { class: 'input', 'aria-label': 'Pick role to add', onchange: loadRole },
+      h('option', { value: '', text: '-- Select a role --' }));
+    const bulkHost = h('fieldset', { class: 'people-controls' });
+    const single = h('fieldset', { class: 'people-controls' });
+    const setBusy = (value) => { busy = value; select.disabled = value; single.disabled = value; };
+    async function reloadMembers(roleId) {
+      const data = await api('roles.members', { fleetId, roleId });
+      if (!alive() || select.value !== roleId) return;
+      members = list(data?.users);
     }
-    const single = h('div', { class: 'form' }, nameSearch('player.search', alive, (p) => add([p.username])));
-    const pasted = h('div', { class: 'form' }, field('Bulk Add', bulk),
-      button('Add +', () => add(bulk.value.split(/[\n,]/))));
-    pasted.hidden = true;
-    controls.append(field('Pick role to add:', select), h('div', { class: 'toolbar' },
-      button('Search for players', () => { single.hidden = false; pasted.hidden = true; }),
-      button('Bulk Add', () => { single.hidden = true; pasted.hidden = false; })), single, pasted);
+    single.append(nameSearch('player.search', alive, async (player) => {
+      if (busy || !select.value) return;
+      const roleId = select.value;
+      setBusy(true); bulkHost.disabled = true;
+      try {
+        await assign(fleetId, player, roleId);
+        if (!alive()) return;
+        changed = true;
+        await reloadMembers(roleId);
+        if (!alive()) return;
+        status.replaceChildren(h('p', { text: 'Added' }));
+      } catch (err) {
+        if (!alive()) return;
+        status.replaceChildren(failure(err));
+      }
+      setBusy(false); bulkHost.disabled = false;
+    }));
+    async function loadRole() {
+      const current = ++ticket;
+      const roleId = select.value;
+      members = []; bulkHost.replaceChildren(); single.disabled = !roleId;
+      status.replaceChildren();
+      if (!roleId) return;
+      setBusy(true);
+      try {
+        await reloadMembers(roleId);
+        if (!alive() || current !== ticket) return;
+      } catch (err) {
+        if (!alive() || current !== ticket) return;
+        status.replaceChildren(failure(err));
+      }
+      setBusy(false);
+      bulkHost.replaceChildren(roleBulk({ fleetId, roleId, fresh: alive, members: () => members,
+        onBusy: setBusy, onDone: async () => {
+          changed = true;
+          await reloadMembers(roleId);
+          if (!alive()) return;
+        } }));
+    }
     async function load() {
+      select.disabled = true; single.disabled = true;
       try {
         const data = await api('roles.list', { fleetId });
         if (!alive()) return;
         select.append(...list(data?.roles).map((r) => h('option', { value: r.role_id, text: r.role_name })));
+        select.disabled = false;
         if (selectedRole) select.value = selectedRole;
+        await loadRole();
+        if (!alive()) return;
       } catch (err) {
         if (alive()) status.replaceChildren(failure(err));
       }
     }
     load();
-    return h('div', { class: 'form' }, controls, status, results,
+    return h('div', { class: 'form' }, field('Pick role to add:', select), single, bulkHost, status,
       h('footer', {}, button('Close', () => { close(); if (changed && fresh()) rerender(); }, 'filled-surface')));
   });
 }

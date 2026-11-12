@@ -13,3 +13,10 @@
 .people-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
 .people-controls[disabled] { opacity: .65; }
 .people-controls [hidden] { display: none; }
+.role-permission-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.5rem; }
+.role-permission-groups section { margin-top: 0; }
+.role-permission { display: flex; margin-top: .6rem; overflow-wrap: anywhere; }
+.role-permission input { flex-shrink: 0; }
+.role-bulk { margin-top: 1.5rem; }
+.role-bulk .people-chips button { white-space: normal; overflow-wrap: anywhere; }
+.role-bulk [hidden] { display: none; }

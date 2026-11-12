@@ -1,11 +1,13 @@
 import { api, failure, h, list, loadingBar, refreshButton, show } from '../lib.js';
 import { roleDialog } from './role-dialog.js';
+import rolePage from './role-page.js';
 import rolePlayers from './role-players.js';
 import { button, cell, chips, heading, table } from './player-ui.js';
 
 export default async function roles(context) {
   const { fleetId, base, rest, fresh } = context;
   if (rest[0] === 'players') return rolePlayers(context);
+  if (rest.length === 1) return rolePage(context);
   if (rest.length) return show(failure('There is no such role page.'));
   show(heading('Manage Fleet Roles'), loadingBar('Loading roles'));
   try {
@@ -19,7 +21,7 @@ export default async function roles(context) {
         h('a', { class: 'anchor', href: `${base}/roles/players`, text: 'Role Players' }), ' page.'),
       h('div', { class: 'toolbar' }, button('Create new Role +', () => roleDialog(context)), refreshButton()),
       table(['Role', 'Description', 'Permissions'], rows.map((role) => h('tr', {},
-        h('td', {}, button(role.role_name, () => roleDialog(context, role), 'people-row-button')),
+        h('td', {}, h('a', { href: `${base}/roles/${encodeURIComponent(role.role_id)}`, text: role.role_name })),
         cell(role.role_description), h('td', {}, chips(role.permissions))))),
       !rows.length && h('p', { text: 'No roles found.' }));
   } catch (err) {
