@@ -68,8 +68,9 @@ bottom border; below 1280px it becomes an "Open Fleet Menu" drawer):
 Each tab has 1rem padding, a soft grey hover, and a 2px `primary-500` bottom border when
 selected. The official site hides tabs the user lacks the scope for. An API key's scopes
 cannot be looked up, so `classic` asks: each tab's read is tried once, and a tab whose read
-answers 401 is hidden. Admin Settings shows only when every other read is allowed (`admin`
-grants all of them). The same goes for the station and moderation tabs.
+answers 401 is hidden. Every tab shows until its answer comes back. Admin Settings always
+shows: it holds only writes, which no read can vouch for, so the server decides there. The
+same goes for the station and moderation tabs.
 
 **Station tab strip** (on station pages, same style): `STATION` + name, then Customization
 (`mdi:palette`), Match History (`mdi:stadium`), Server Events (`mdi:text-long`), Admin

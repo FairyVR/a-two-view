@@ -49,7 +49,7 @@ EVERY dialog; `chunks/` holds shared components).
    inline `<script>`.
 5. **Never hide anything on a guess about permissions.** A tab or section may be hidden only
    when `canRead(endpointId, params)` (lib.js) says its read was refused (401 `Invalid
-   Permissions`); `fleetAccess` already does this for the fleet tabs. Write buttons are always
+   Permissions`); `fleetRefused` already does this for the fleet tabs. Write buttons are always
    shown; if the server answers 401, show its message with `failure(err)`.
 6. **Writes**: anything destructive or hard to undo (delete, ban, revoke) goes through
    `confirmDialog` (with `word:` typed confirmation where the official site has one, and for

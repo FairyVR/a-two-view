@@ -1,7 +1,7 @@
 // Classic: mirrors the official A2 station dashboard. This file is the router and start-up;
 // each page is a file in pages/. Layout notes and what each official page does are in
 // vault/Design/Dashboard Reference.md.
-import { $, api, failure, fleetAccess, forgetAccess, h, icon, invoke, loadingBar, manageKeys, openDashboard, prefs, show, subtabs, tab } from './lib.js';
+import { $, api, failure, fleetRefused, forgetAccess, h, icon, invoke, loadingBar, manageKeys, openDashboard, prefs, show, subtabs, tab } from './lib.js';
 import home, { resetHome } from './pages/home.js';
 import overview from './pages/overview.js';
 import stations from './pages/stations.js';
@@ -36,13 +36,13 @@ let keySignature = '';
 let fleet = null; // { id, data } for the fleet being viewed
 let renderId = 0;
 
-// `shown` is the set from fleetAccess, or null while it is still being worked out.
-function renderTabs(base, current, name, shown) {
+// `hidden` is the set from fleetRefused: every tab shows until its read is refused.
+function renderTabs(base, current, name, hidden) {
   $('tabs').replaceChildren(
     h('a', { class: 'tab', href: '#/', 'aria-label': 'All fleets', title: 'All fleets' }, icon('home')),
     tab(base, !current, h('span', { class: 'eyebrow', text: 'Fleet' }), h('span', { class: 'gradient', text: name ?? '…' })),
     // The open tab stays, so a link straight to a page this key cannot read still shows where it is.
-    ...FLEET_TABS.filter(([slug]) => slug === current || shown?.has(slug))
+    ...FLEET_TABS.filter(([slug]) => slug === current || !hidden?.has(slug))
       .map(([slug, label, glyph]) => tab(`${base}/${slug}`, current === slug, icon(glyph), label)),
   );
   $('tabs').hidden = false;
@@ -50,11 +50,11 @@ function renderTabs(base, current, name, shown) {
 
 async function fleetView(id, current, rest, fresh) {
   const base = `#/fleets/${encodeURIComponent(id)}`;
-  let shown = null;
-  const drawTabs = () => renderTabs(base, current, fleet?.id === id ? fleet.data?.fleet_name : null, shown);
+  let hidden = null;
+  const drawTabs = () => renderTabs(base, current, fleet?.id === id ? fleet.data?.fleet_name : null, hidden);
   drawTabs();
-  fleetAccess(id).then((set) => {
-    shown = set;
+  fleetRefused(id).then((set) => {
+    hidden = set;
     if (fresh()) drawTabs();
   });
   if (fleet?.id !== id) {

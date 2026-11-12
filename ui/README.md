@@ -94,6 +94,11 @@ A lot. A pack cannot see a key, but it can **use** every stored key: any read or
 key allows, with no prompt from the app. The second-click confirmation in `explorer` is the
 pack being polite, not the app enforcing anything.
 
+It follows that a pack that can write a fleet's config could also point that fleet's logo at
+a server of its choosing, and `fleet_logo` would then fetch it. That adds nothing such a pack
+cannot already do: fleet configs are public through `fleet.list`, so it could publish data
+there directly.
+
 So today every pack must live in this repo and go through review. Loading packs from
 anywhere else stays off until writes are confirmed by an app-owned prompt.
 

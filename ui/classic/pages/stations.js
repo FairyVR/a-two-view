@@ -1,6 +1,6 @@
 // "/fleets/:id/stations" : the stations table (official node 34), and the router for one
 // station's pages, "…/stations/:stationId/<section>", under the station tab strip (node 5).
-import { ago, api, canRead, failure, fleetAccess, h, icon, list, loadingBar, prefs, refreshButton, show, statusChip, subtabs, tab, toggle }
+import { ago, api, canRead, failure, h, icon, list, loadingBar, prefs, refreshButton, show, statusChip, subtabs, tab, toggle }
   from '../lib.js';
 import overview from './station-overview.js';
 import customization from './station-customization.js';
@@ -9,7 +9,7 @@ import serverEvents from './server-events.js';
 import adminSettings from './station-admin-settings.js';
 
 // Same order, labels and icons as the official station menu. A tab whose read this key is
-// refused is hidden (see stationAccess).
+// refused is hidden (see stationRefused).
 const SECTIONS = [
   ['customization', 'Customization', 'palette', customization],
   ['match-history', 'Match History', 'stadium', matchHistory],
@@ -17,19 +17,17 @@ const SECTIONS = [
   ['admin-settings', 'Admin Settings', 'security', adminSettings],
 ];
 
-// The station tabs this key may see. Admin Settings follows the fleet's: it needs rights
-// (station write and delete) that no read can reveal, and `admin` grants them.
-async function stationAccess(fleetId, stationId) {
-  const [config, events, fleetTabs] = await Promise.all([
+// The station tabs to hide: those whose read was refused. Admin Settings always shows: it
+// holds only writes (move, delete), which no read can vouch for.
+async function stationRefused(stationId) {
+  const [config, events] = await Promise.all([
     canRead('station.config.get', { stationId }),
     canRead('events.station', { stationId, page_size: 1 }),
-    fleetAccess(fleetId),
   ]);
-  const shown = new Set();
-  if (config) shown.add('customization');
-  if (events) shown.add('match-history').add('server-events');
-  if (fleetTabs.has('admin-settings')) shown.add('admin-settings');
-  return shown;
+  const hidden = new Set();
+  if (!config) hidden.add('customization');
+  if (!events) hidden.add('match-history').add('server-events');
+  return hidden;
 }
 
 // Each station page is called with { fleetId, fleet, stationId, station, base, rest, fresh }:
@@ -41,13 +39,13 @@ async function station({ fleetId, fleet, base, rest, fresh }) {
   if (!fresh()) return;
   if (!data?.station_id) return show(failure('Station not found.'));
   const stationBase = `${base}/stations/${encodeURIComponent(stationId)}`;
-  const drawTabs = (shown) => subtabs(
+  const drawTabs = (hidden) => subtabs(
     tab(stationBase, !section, h('span', { class: 'eyebrow', text: 'Station' }),
       h('span', { class: 'gradient', text: data.station_name ?? stationId })),
-    ...SECTIONS.filter(([slug]) => slug === section || shown?.has(slug))
+    ...SECTIONS.filter(([slug]) => slug === section || !hidden?.has(slug))
       .map(([slug, label, glyph]) => tab(`${stationBase}/${slug}`, section === slug, icon(glyph), label)));
   drawTabs(null);
-  stationAccess(fleetId, stationId).then((shown) => { if (fresh()) drawTabs(shown); });
+  stationRefused(stationId).then((hidden) => { if (fresh()) drawTabs(hidden); });
   const page = section ? SECTIONS.find(([slug]) => slug === section)?.[3] : overview;
   if (!page) return show(failure('There is no such station page.'));
   return page({ fleetId, fleet, stationId, station: data, base: stationBase, rest: tail, fresh });

@@ -64,6 +64,7 @@ export const forgetAccess = () => access.clear();
 
 // The read each fleet tab needs. As on the official site, a tab the key cannot read is not
 // shown; here that is learned by asking, since an API key's scopes cannot be looked up.
+// Admin Settings is not here: it holds only writes, which no read can vouch for.
 const TAB_READS = {
   stations: [['fleet.stations', { page_size: 1 }]],
   customization: [['fleet.config.get', {}]],
@@ -74,16 +75,13 @@ const TAB_READS = {
   moderation: [['reports.list', { limit: 1 }], ['moderation.bans', {}]], // either one is enough
 };
 
-// The tabs this key may see in a fleet. Admin Settings needs `admin`, which grants every
-// scope, so it shows only when every other read is allowed.
-export async function fleetAccess(fleetId) {
+// The fleet tabs to hide: those whose reads were all refused.
+export async function fleetRefused(fleetId) {
   const entries = await Promise.all(Object.entries(TAB_READS).map(async ([slug, reads]) => {
     const answers = await Promise.all(reads.map(([id, params]) => canRead(id, { fleetId, ...params })));
-    return [slug, answers.some(Boolean), answers.every(Boolean)];
+    return [slug, answers.some(Boolean)];
   }));
-  const shown = new Set(entries.filter(([, any]) => any).map(([slug]) => slug));
-  if (entries.every(([, , all]) => all)) shown.add('admin-settings');
-  return shown;
+  return new Set(entries.filter(([, allowed]) => !allowed).map(([slug]) => slug));
 }
 
 // Every fleet this key can open. fleet.list names every public fleet, so each is tried.
