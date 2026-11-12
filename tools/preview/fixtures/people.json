@@ -86,7 +86,8 @@
         "role_description": "Keeps the fleet welcoming",
         "permissions": [
           "user_ban:write",
-          "user_ban:revoke"
+          "user_ban:revoke",
+          "example:custom"
         ]
       }
     ]
@@ -216,6 +217,19 @@
         "comments": "<b>Plain text</b>",
         "created": "2026-11-10T12:00:00Z",
         "updated": "2026-11-10T12:00:00Z"
+      }
+    ]
+  },
+  "roles.members?roleId=r-2": {
+    "users": [
+      {
+        "user_id": "u-2",
+        "username": "Rook",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
       }
     ]
   }

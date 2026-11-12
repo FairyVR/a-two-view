@@ -72,8 +72,8 @@ Do not change the registry from this branch; integrating agent can reconcile the
 1. `player.bans` lacks `include_expired` and `include_revoked` query parameters. Node 30 passes
    both as true. Classic calls the registered endpoint without them, so historical rows are
    shown only if returned by the server; complete history cannot be requested yet.
-2. `player.search` lacks `limit`. Node 0 Add Players passes `{ username, limit: 5 }`. Classic
-   passes only `username` and limits the displayed suggestions to five.
+2. Resolved before the role-page branch: `player.search` now registers `limit`. Classic sends
+   `{ username, limit: 5 }`, matching node 0.
 3. **No gap for `player.listByFleet`:** all node-29 parameters already exist in this checkout.
 
 ## Validation and handoff
@@ -99,3 +99,50 @@ Do not change the registry from this branch; integrating agent can reconcile the
   detail preview; reconcile any report fixture duplicates with moderation at merge.
 - Work was confined to the assigned files. This dated handoff serves as this group's dev note;
   the shared Dev Log was not edited because it is outside the explicit file ownership list.
+
+
+## Role page and bulk add — 2026-11-12
+
+Owner-requested extension on `codex/role-page`: clicking a role now opens
+`#/fleets/:id/roles/:roleId`. `roles/players` still opens the existing cross-role players page.
+The official reference remains node 31 and the node-0 role editor, read as text only; the
+page layout and richer bulk workflow intentionally extend that editor at the owner's request.
+
+- Role details come from `roles.list`; an absent id shows "Role not found". Name and description
+  save with `roles.update`, only when changed. Create remains a dialog and navigates to the
+  returned role id after permissions save. Partial-create retry still retains the created id.
+- All 56 node-0 `Ri` scopes are shared with the create dialog, in official order. The role page
+  groups switches by subject and shows the literal scopes. Every change writes the full list
+  through `roles.updatePermissions`, with one permission write at a time, brief Saved status,
+  rollback on error, and typed `confirm` for either admin transition. Unknown scopes remain
+  visible under Other; custom scopes can be added. No permission meanings are invented.
+- Members use `roles.members`, linked player names, confirmed `roles.unassign`, and
+  `player.search` with username and limit 5 for single adds. Delete uses `roles.delete`, with
+  typed confirmation for admin roles, then returns to the roles list.
+- `role-bulk.js` is shared by the page and Add Players to Role dialog. The pure exported parser
+  in `role-bulk-parse.js` trims and case-insensitively deduplicates newline/comma/semicolon/tab
+  input. Removable preview chips mark existing members as skipped. Sequential `roles.assign`
+  calls send username, role_id and integer expires_hours 0, show progress, and can be stopped
+  after the current request. Added / Not found / Failed groups preserve server errors;
+  Retry failed only retries failures, and Copy includes unresolved and unattempted names.
+  Completion or stopping refreshes members. Closing/navigating prevents further queue writes.
+- Fixture Admin has Nova, Rook and the literal hostile-looking name; Moderator has Rook and
+  an `example:custom` permission to demonstrate Other. Fixtures are static: writes are logged
+  but do not mutate reads, so a newly created fixture id may show Role not found after navigation.
+
+Validation: `sh tools/check-js.sh`, `git diff --check`, and a one-off Node module assertion of
+all parser separators, trimming, case-insensitive deduplication and empty input passed.
+Temporary Linkedom checks (`/tmp/people-check/role-page.mjs`, not shipped) covered links,
+data/empty/missing/read-error states, safe text, dirty save payloads, full permission writes,
+unknown/custom scope preservation, rollback, admin on/off confirmation, serialized writes,
+stale responses, search params, member add/remove/refresh, deletion, create navigation, bulk
+skip/results/server failures/retry/copy/stop, and dialog closure stopping the queue. All tested
+endpoint parameters were validated against the registry. Preview on port 8789 serves the new
+module and fixtures. No new registry gaps or shared-file changes were required.
+
+Not checked: Firefox failed before launch with exit 46 (`cannot create transient scope`, DBus
+InvalidArgs, `Process 4 is a kernel thread, refusing`). No screenshots/visual review, real Tauri
+CSP test, or live API writes were possible. Claude should visually check both role pages and
+the Add Players dialog. Existing registry verification statuses remain unchanged. Clipboard
+uses the browser API; failures are displayed, but native clipboard access was not tested.
+This dated handoff is the dev note because the explicit ownership list excludes the shared Dev Log.
