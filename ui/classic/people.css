@@ -6,7 +6,7 @@
 .people-table .table td { white-space: normal; overflow-wrap: anywhere; }
 .people-chips, .people-results { display: flex; flex-wrap: wrap; gap: .5rem; }
 .people-row-button { background: none; padding: 0; font-weight: bold; text-align: left; white-space: normal; }
-.people-detail { max-width: 72rem; margin: 1rem auto; }
+.people-detail { width: 100%; max-width: 72rem; margin: 1rem auto; } /* margin: auto alone would shrink it to its content in the page grid */
 .people-detail section { margin-top: 2rem; }
 .people-detail small, .people-choice small { display: block; opacity: .6; }
 .people-choice { display: flex; gap: .75rem; align-items: center; }
