@@ -3,11 +3,11 @@
 Every page fleetview has today. Tick one when A-Two-View can replace it.
 
 ## Overview
-- [ ] Dashboard (fleet overview)
+- [x] Dashboard (fleet picker and fleet overview, in `classic`)
 
 ## Fleet Ops
 - [ ] Fleet Explorer
-- [ ] Station Manager
+- [ ] Station Manager: the stations table is in `classic`; station pages are not
 - [ ] Gamemode Manager
 - [ ] Board Manager (texture preview + calibration)
 
