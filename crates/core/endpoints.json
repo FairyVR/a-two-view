@@ -639,6 +639,12 @@
         "in": "query",
         "required": false,
         "example": "nova"
+      },
+      {
+        "name": "username",
+        "in": "query",
+        "required": false,
+        "example": "nova"
       }
     ],
     "requiresAuth": true,
@@ -651,7 +657,8 @@
         }
       ]
     },
-    "status": "verified"
+    "status": "verified",
+    "notes": "The official dashboard calls this with ?username= (seen 2026-11-11) and reads items as a list of names; fleetview used ?search_string=."
   },
   {
     "id": "player.listByFleet",
@@ -1086,5 +1093,915 @@
     "requiresAuth": true,
     "permission": "server_event:read",
     "status": "verified"
+  },
+  {
+    "id": "fleet.create",
+    "name": "Create fleet",
+    "description": "Create a new fleet.",
+    "category": "fleet",
+    "method": "POST",
+    "path": "/v1/fleets/create",
+    "params": [],
+    "requiresAuth": true,
+    "permission": "unknown",
+    "requestExample": {
+      "fleet_name": "My Fleet"
+    },
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleet.delete",
+    "name": "Delete fleet",
+    "description": "Delete a fleet. Cannot be undone.",
+    "category": "fleet",
+    "method": "DELETE",
+    "path": "/v1/fleets/:fleetId",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "admin",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleet.config.delete",
+    "name": "Delete fleet config keys",
+    "description": "Delete specific fleet config keys.",
+    "category": "config",
+    "method": "DELETE",
+    "path": "/v1/fleets/:fleetId/config",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet_config:write",
+    "fleetScoped": true,
+    "requestExample": [
+      "config.some.key"
+    ],
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Body is a JSON array of key names, like station.config.delete.",
+    "status": "unverified"
+  },
+  {
+    "id": "station.delete",
+    "name": "Delete station",
+    "description": "Delete a station. Cannot be undone.",
+    "category": "station",
+    "method": "DELETE",
+    "path": "/v1/stations/:stationId",
+    "params": [
+      {
+        "name": "stationId",
+        "in": "path",
+        "required": true,
+        "example": "stn_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "admin",
+    "stationScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "roles.update",
+    "name": "Rename role",
+    "description": "Change a role's name and description.",
+    "category": "roles",
+    "method": "PATCH",
+    "path": "/v1/fleets/:fleetId/roles/:roleId",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "roleId",
+        "in": "path",
+        "required": true,
+        "example": "rol_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "role:write",
+    "fleetScoped": true,
+    "requestExample": {
+      "role_name": "Moderator",
+      "role_description": "Can ban and unban"
+    },
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "roles.assignById",
+    "name": "Assign role to user (by id)",
+    "description": "Grant a role to a user by user id.",
+    "category": "roles",
+    "method": "POST",
+    "path": "/v1/fleets/:fleetId/users/:userId/roles/:roleId",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "example": "usr_1"
+      },
+      {
+        "name": "roleId",
+        "in": "path",
+        "required": true,
+        "example": "rol_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "role:write",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. The dashboard still uses this route. fleetview found it needs the user to have played in the fleet; roles.assign does not.",
+    "status": "unverified"
+  },
+  {
+    "id": "player.roles",
+    "name": "User's roles in fleet",
+    "description": "The roles one user holds in a fleet.",
+    "category": "player",
+    "method": "GET",
+    "path": "/v1/fleets/:fleetId/users/:userId/roles",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "example": "usr_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "role:read",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "user.search",
+    "name": "Search users (v1 list)",
+    "description": "Find users by name. The dashboard uses it for name autocomplete.",
+    "category": "player",
+    "method": "GET",
+    "path": "/v1/users",
+    "params": [
+      {
+        "name": "search_string",
+        "in": "query",
+        "required": false,
+        "example": "nova"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "user_data:read",
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "user.list",
+    "name": "List users (global)",
+    "description": "Page through all users, with roles and permissions. Used by the global admin pages.",
+    "category": "player",
+    "method": "GET",
+    "path": "/v2/users",
+    "params": [
+      {
+        "name": "search_string",
+        "in": "query",
+        "required": false,
+        "example": "nova"
+      },
+      {
+        "name": "include_permissions",
+        "in": "query",
+        "required": false,
+        "example": true
+      },
+      {
+        "name": "include_roles",
+        "in": "query",
+        "required": false,
+        "example": true
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "example": 1
+      },
+      {
+        "name": "page_size",
+        "in": "query",
+        "required": false,
+        "example": 32
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "global admin",
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "user.acceptTos",
+    "name": "Accept developer terms",
+    "description": "Mark the API developer terms as accepted for a user.",
+    "category": "player",
+    "method": "PATCH",
+    "path": "/v1/users/:userId/accept_tos",
+    "params": [
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "example": "usr_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "own account",
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "apiKeys.list",
+    "name": "List a user's API keys",
+    "description": "API keys belonging to a user.",
+    "category": "account",
+    "method": "GET",
+    "path": "/v1/users/:userId/api_key",
+    "params": [
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "example": "usr_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "own account",
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "apiKeys.create",
+    "name": "Create API key",
+    "description": "Create an API key for a user.",
+    "category": "account",
+    "method": "POST",
+    "path": "/v1/users/:userId/api_key",
+    "params": [
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "example": "usr_1"
+      },
+      {
+        "name": "type",
+        "in": "query",
+        "required": false,
+        "example": "service"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "own account",
+    "requestExample": {
+      "key_description": "My tool",
+      "key_lifespan": 30
+    },
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. key_lifespan is optional; its unit is not confirmed.",
+    "status": "unverified"
+  },
+  {
+    "id": "apiKeys.update",
+    "name": "Revoke API key",
+    "description": "Turn an API key off.",
+    "category": "account",
+    "method": "PATCH",
+    "path": "/v1/users/:userId/api_key/:keyId",
+    "params": [
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "example": "usr_1"
+      },
+      {
+        "name": "keyId",
+        "in": "path",
+        "required": true,
+        "example": "key_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "own account",
+    "requestExample": {
+      "key_active": false
+    },
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "moderation.banByUsername",
+    "name": "Ban user by username",
+    "description": "Ban a user from a fleet by username.",
+    "category": "moderation",
+    "method": "POST",
+    "path": "/v1/fleets/:fleetId/bans",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "user_ban:write",
+    "fleetScoped": true,
+    "requestExample": {
+      "username": "Nova",
+      "reason": "cheating",
+      "duration": 60
+    },
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. duration is in minutes; -1 means permanent.",
+    "status": "unverified"
+  },
+  {
+    "id": "reports.update",
+    "name": "Comment on report",
+    "description": "Set the moderator comments on a report.",
+    "category": "moderation",
+    "method": "PATCH",
+    "path": "/v2/fleets/:fleetId/reports/:reportId",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "reportId",
+        "in": "path",
+        "required": true,
+        "example": "rep_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet_report:write",
+    "fleetScoped": true,
+    "requestExample": {
+      "comments": "Handled"
+    },
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "reports.delete",
+    "name": "Delete report",
+    "description": "Delete a report.",
+    "category": "moderation",
+    "method": "DELETE",
+    "path": "/v2/fleets/:fleetId/reports/:reportId",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "reportId",
+        "in": "path",
+        "required": true,
+        "example": "rep_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet_report:write",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "reports.byUser",
+    "name": "Reports filed by user",
+    "description": "Reports a user has filed in a fleet.",
+    "category": "moderation",
+    "method": "GET",
+    "path": "/v2/fleets/:fleetId/users/:userId/reports_by",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "example": "usr_1"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "example": 500
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet_report:read",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "reports.againstUser",
+    "name": "Reports against user",
+    "description": "Reports filed against a user in a fleet.",
+    "category": "moderation",
+    "method": "GET",
+    "path": "/v2/fleets/:fleetId/users/:userId/reports_against",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "example": "usr_1"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "example": 500
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet_report:read",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleetEvents.create",
+    "name": "Create fleet event",
+    "description": "Schedule an event in a fleet.",
+    "category": "events",
+    "method": "POST",
+    "path": "/v2/fleets/:fleetId/event",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "title",
+        "in": "query",
+        "required": false,
+        "example": "Friday scrims"
+      },
+      {
+        "name": "description",
+        "in": "query",
+        "required": false,
+        "example": "Weekly scrims"
+      },
+      {
+        "name": "start_time",
+        "in": "query",
+        "required": false,
+        "example": "2026-11-13T20:00:00Z"
+      },
+      {
+        "name": "duration",
+        "in": "query",
+        "required": false,
+        "example": 60
+      },
+      {
+        "name": "public",
+        "in": "query",
+        "required": false,
+        "example": true
+      },
+      {
+        "name": "signups_open",
+        "in": "query",
+        "required": false,
+        "example": true
+      },
+      {
+        "name": "station_id",
+        "in": "query",
+        "required": false,
+        "example": "stn_1"
+      },
+      {
+        "name": "event_type",
+        "in": "query",
+        "required": false,
+        "example": "general"
+      },
+      {
+        "name": "event_location",
+        "in": "query",
+        "required": false,
+        "example": "none"
+      },
+      {
+        "name": "recurring",
+        "in": "query",
+        "required": false,
+        "example": false
+      },
+      {
+        "name": "schedule",
+        "in": "query",
+        "required": false,
+        "example": null
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet:join",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. The event fields go in the QUERY string, not the body. schedule is a cron string, used when recurring is true. The dashboard also sends a body whose shape is not yet known.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleetEvents.update",
+    "name": "Update fleet event",
+    "description": "Change a scheduled event.",
+    "category": "events",
+    "method": "PATCH",
+    "path": "/v2/fleets/:fleetId/event/:eventId",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "eventId",
+        "in": "path",
+        "required": true,
+        "example": "evt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet:join",
+    "fleetScoped": true,
+    "requestExample": {
+      "fleet_id": "flt_1",
+      "event_id": "evt_1",
+      "title": "Friday scrims",
+      "description": "Weekly scrims",
+      "start_time": "2026-11-13T20:00:00Z",
+      "duration": 60,
+      "public": true,
+      "signups_open": true,
+      "station_id": "stn_1",
+      "event_type": "general",
+      "event_location": "none",
+      "recurring": false,
+      "schedule": null
+    },
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Here the event fields go in the body.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleetEvents.delete",
+    "name": "Delete fleet event",
+    "description": "Delete a scheduled event.",
+    "category": "events",
+    "method": "DELETE",
+    "path": "/v2/fleets/:fleetId/event/:eventId",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "eventId",
+        "in": "path",
+        "required": true,
+        "example": "evt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet:join",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleetEvents.config.get",
+    "name": "Get event config",
+    "description": "The config overrides an event applies to its station.",
+    "category": "events",
+    "method": "GET",
+    "path": "/v2/fleets/:fleetId/event/:eventId/config",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "eventId",
+        "in": "path",
+        "required": true,
+        "example": "evt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet:join",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleetEvents.config.set",
+    "name": "Set event config",
+    "description": "Set event config keys.",
+    "category": "events",
+    "method": "POST",
+    "path": "/v2/fleets/:fleetId/event/:eventId/config",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "eventId",
+        "in": "path",
+        "required": true,
+        "example": "evt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet:join",
+    "fleetScoped": true,
+    "requestExample": {
+      "config.some.key": "value"
+    },
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Same flat dotted-key map as station.config.set.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleetEvents.config.delete",
+    "name": "Delete event config keys",
+    "description": "Delete specific event config keys.",
+    "category": "events",
+    "method": "DELETE",
+    "path": "/v2/fleets/:fleetId/event/:eventId/config",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "eventId",
+        "in": "path",
+        "required": true,
+        "example": "evt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet:join",
+    "fleetScoped": true,
+    "requestExample": [
+      "config.some.key"
+    ],
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Body is a JSON array of key names.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleetEvents.signups",
+    "name": "List event signups",
+    "description": "Who has signed up for an event.",
+    "category": "events",
+    "method": "GET",
+    "path": "/v2/fleets/:fleetId/event/:eventId/signups",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "eventId",
+        "in": "path",
+        "required": true,
+        "example": "evt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet:join",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleetEvents.signup.add",
+    "name": "Sign user up for event",
+    "description": "Sign a user up for an event.",
+    "category": "events",
+    "method": "POST",
+    "path": "/v2/fleets/:fleetId/event/:eventId/users/:userId/signup",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "eventId",
+        "in": "path",
+        "required": true,
+        "example": "evt_1"
+      },
+      {
+        "name": "userId",
+        "in": "path",
+        "required": true,
+        "example": "usr_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet:join",
+    "fleetScoped": true,
+    "requestExample": "Team name or other info the event asks for",
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Body is one JSON string: free text the event organiser asked for.",
+    "status": "unverified"
+  },
+  {
+    "id": "fleetEvents.signup.remove",
+    "name": "Remove event signup",
+    "description": "Remove one signup from an event.",
+    "category": "events",
+    "method": "DELETE",
+    "path": "/v2/fleets/:fleetId/event/:eventId/signup",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "eventId",
+        "in": "path",
+        "required": true,
+        "example": "evt_1"
+      },
+      {
+        "name": "signup_id",
+        "in": "query",
+        "required": true,
+        "example": "sgn_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "fleet:join",
+    "fleetScoped": true,
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
+  },
+  {
+    "id": "challenges.list",
+    "name": "List challenges",
+    "description": "Leaderboard challenges.",
+    "category": "leaderboard",
+    "method": "GET",
+    "path": "/v1/fleets/:fleetId/challenges",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "unknown",
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. The dashboard only calls this with fleetId \"global\".",
+    "status": "unverified"
+  },
+  {
+    "id": "challenges.entries",
+    "name": "Challenge leaderboard",
+    "description": "Top entries for one challenge.",
+    "category": "leaderboard",
+    "method": "POST",
+    "path": "/v1/fleets/:fleetId/challenges/:challengeId/list",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "challengeId",
+        "in": "path",
+        "required": true,
+        "example": "chl_1"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "example": 100
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "unknown",
+    "requestExample": {
+      "user_id": null,
+      "friends": []
+    },
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet. A read, despite POST. The dashboard only calls this with fleetId \"global\".",
+    "status": "unverified"
+  },
+  {
+    "id": "challenges.removeEntry",
+    "name": "Remove leaderboard entry",
+    "description": "Remove one user's entry from a challenge.",
+    "category": "leaderboard",
+    "method": "DELETE",
+    "path": "/v1/fleets/:fleetId/challenges/:challengeId",
+    "params": [
+      {
+        "name": "fleetId",
+        "in": "path",
+        "required": true,
+        "example": "flt_1"
+      },
+      {
+        "name": "challengeId",
+        "in": "path",
+        "required": true,
+        "example": "chl_1"
+      },
+      {
+        "name": "user_id",
+        "in": "query",
+        "required": true,
+        "example": "usr_1"
+      }
+    ],
+    "requiresAuth": true,
+    "permission": "global admin",
+    "notes": "Seen in the official dashboard's client code on 2026-11-11. Not called live yet.",
+    "status": "unverified"
   }
 ]
