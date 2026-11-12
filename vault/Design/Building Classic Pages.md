@@ -97,7 +97,8 @@ not know), in a box at the bottom of the page. A `MISTAKE` line must never appea
   "Moderator"; event `e-1`. Shapes must come from evidence: the fields the official code
   reads, `API Discovery.md`, the registry's `responseExample`s. Before adding an id, grep
   the other fixture files; do not add a second copy.
-- `node --check` every JS file you touch.
+- Run `sh tools/check-js.sh` (CI runs it too). Do not rely on `node --check file.js`: on
+  Node 22 it skips ES modules and passes files with syntax errors.
 - Check each page with data, empty, and on an API error (an id with no fixture answers 404).
   Check every dialog, and read the write it sends in the preview's box.
 - If your sandbox cannot run Firefox, say so plainly; the reviewing agent does the visual check.

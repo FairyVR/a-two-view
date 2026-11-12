@@ -61,7 +61,7 @@ export default async function detail(context) {
         return h('tr', {}, cell(ban.created_by), cell(ban.reason), cell(ago(ban.timestamp)),
           cell(ban.expiration ? ago(ban.expiration) : 'Permanent'), h('td', {}, h('span', { class: `chip ${kind}`, text: state })));
       }))];
-    }),
+    }, { include_expired: true, include_revoked: true }),
     ...[[against, 'reports.againstUser', 'Against', 'Reported By', 'reporting'],
       [by, 'reports.byUser', 'By', 'Reported Player', 'reported']].map(([node, endpoint, direction, label, prefix]) =>
       loadSection(node, endpoint, (data) => {

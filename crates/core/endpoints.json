@@ -645,6 +645,12 @@
         "in": "query",
         "required": false,
         "example": "nova"
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "example": 5
       }
     ],
     "requiresAuth": true,
@@ -658,7 +664,7 @@
       ]
     },
     "status": "verified",
-    "notes": "The official dashboard calls this with ?username= (seen 2026-11-11) and reads items as a list of names; fleetview used ?search_string=."
+    "notes": "The official dashboard calls this with ?username= (seen 2026-11-11) and reads items as a list of names; fleetview used ?search_string=. Its autocomplete also sends limit=5."
   },
   {
     "id": "player.listByFleet",
@@ -772,12 +778,25 @@
         "in": "path",
         "required": true,
         "example": "usr_1"
+      },
+      {
+        "name": "include_expired",
+        "in": "query",
+        "required": false,
+        "example": true
+      },
+      {
+        "name": "include_revoked",
+        "in": "query",
+        "required": false,
+        "example": true
       }
     ],
     "requiresAuth": true,
     "permission": "user_data:read",
     "fleetScoped": true,
-    "status": "verified"
+    "status": "verified",
+    "notes": "The official player page sends include_expired=true and include_revoked=true (client code, 2026-11-12; not confirmed live)."
   },
   {
     "id": "moderation.bans",

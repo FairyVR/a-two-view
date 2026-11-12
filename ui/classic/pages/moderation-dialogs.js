@@ -7,10 +7,9 @@ export function banHistoryDialog({ fleetId, userId, username }) {
     // Start after modal() has installed its lifetime guard.
     queueMicrotask(async () => {
       try {
-        // player.bans lacks the registry flags required to include old bans.
-        const data = await api('moderation.bans', { fleetId, include_revoked: true, include_expired: true });
+        const data = await api('player.bans', { fleetId, userId, include_revoked: true, include_expired: true });
         if (!fresh()) return;
-        const rows = list(data?.bans).filter(ban => ban.user_id === userId);
+        const rows = list(data?.items);
         content.replaceChildren(table(['Ban Id', 'Username', 'Reason', 'Expires', 'Status'],
           h('tbody', {}, rows.length ? rows.map(ban => h('tr', {},
             h('td', {}, button(ban.ban_id, () => banDetailsDialog({ fleetId, banId: ban.ban_id }))),

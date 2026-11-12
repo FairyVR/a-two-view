@@ -66,7 +66,7 @@ export function nameSearch(endpoint, fresh, onSelect) {
     status.replaceChildren();
     if (query.length < 2) return;
     try {
-      const data = await api(endpoint, endpoint === 'user.search' ? { search_string: query } : { username: query });
+      const data = await api(endpoint, endpoint === 'user.search' ? { search_string: query } : { username: query, limit: 5 });
       if (!fresh() || current !== ticket) return;
       results.replaceChildren(...list(data?.items).slice(0, 5).map((item) => {
         const player = typeof item === 'string' ? { username: item } : item;

@@ -84,6 +84,7 @@ python3 -I tools/dashboard/fetch.py              # save the official dashboard's
 python3 -I tools/dashboard/read.py routes        # ...and read it: routes | templates | calls
 cargo test -p a2view -- --ignored keyring        # real-keyring check, desktop session only
 cargo fmt --all
+sh tools/check-js.sh                             # syntax-check every UI script
 cargo clippy --all-targets -- -D warnings
 cargo test
 cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md
