@@ -235,7 +235,7 @@ sends every registry GET route with the first key stored in the app, and writes 
 shape of each answer (field names and types, no values) to `target/live-shapes.json`. It
 never sends anything but GET.
 
-- 25 of 30 GET routes answered 200. `player.roles`, `reports.byUser`, `reports.againstUser`,
+- Of 30 GET routes, 24 answered 200, five 401 and one 422. `player.roles`, `reports.byUser`, `reports.againstUser`,
   `fleetEvents.config.get` and `fleetEvents.signups` are now `verified`.
 - 401 `Invalid Permissions` with a fleet-admin key: `user.search`, `user.list`, `user.get`,
   `apiKeys.list` (needs the key's own user id, which an API key cannot look up) and

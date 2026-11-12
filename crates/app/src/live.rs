@@ -8,7 +8,7 @@
 //! private ends up in the output. Ids found in one answer feed the routes that need them.
 
 use crate::{http, store};
-use a2view_core::{DEFAULT_BASE_URL, registry};
+use a2view_core::{DEFAULT_BASE_URL, Endpoint, registry};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -80,6 +80,17 @@ fn collect_ids(value: &Value, ids: &mut BTreeMap<String, String>) {
     }
 }
 
+/// Every request goes through here, so nothing but GET can ever be sent.
+async fn get(
+    client: &reqwest::Client,
+    endpoint: &Endpoint,
+    key: &str,
+    args: &BTreeMap<String, String>,
+) -> Result<http::CallResult, String> {
+    assert_eq!(endpoint.method, "GET", "the live check only ever reads");
+    http::call(client, DEFAULT_BASE_URL, endpoint, Some(key), args, None).await
+}
+
 fn index_path() -> PathBuf {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -99,7 +110,7 @@ async fn live_get_routes() {
     // fleet.list shows every public fleet, but a key only has rights on some. Use the first
     // fleet that fleet.get answers, preferring one with stations so station routes can run.
     let list = a2view_core::find("fleet.list").unwrap();
-    let get = a2view_core::find("fleet.get").unwrap();
+    let fleet_get = a2view_core::find("fleet.get").unwrap();
     let (mut tried, mut chosen) = (0, None::<Value>);
     'pages: for page in 1..=20 {
         let mut args: BTreeMap<String, String> = extra_query("fleet.list")
@@ -108,9 +119,7 @@ async fn live_get_routes() {
             .collect();
         args.insert("page_size".into(), "64".into());
         args.insert("page".into(), page.to_string());
-        let listed = http::call(&client, DEFAULT_BASE_URL, list, Some(&key), &args, None)
-            .await
-            .unwrap();
+        let listed = get(&client, list, &key, &args).await.unwrap();
         assert!(listed.ok, "fleet.list answered {}", listed.status);
         let items = listed.data["items"].as_array().cloned().unwrap_or_default();
         for fleet in &items {
@@ -119,9 +128,7 @@ async fn live_get_routes() {
             };
             tried += 1;
             let probe = BTreeMap::from([("fleetId".to_string(), id.to_string())]);
-            let answer = http::call(&client, DEFAULT_BASE_URL, get, Some(&key), &probe, None)
-                .await
-                .unwrap();
+            let answer = get(&client, fleet_get, &key, &probe).await.unwrap();
             if answer.ok {
                 let has_stations = fleet["stations"].as_array().is_some_and(|s| !s.is_empty());
                 if chosen.is_none() || has_stations {
@@ -157,7 +164,6 @@ async fn live_get_routes() {
     for _ in 0..2 {
         let mut later = Vec::new();
         for endpoint in pending {
-            assert_eq!(endpoint.method, "GET", "the live check only ever reads");
             let needs: Vec<_> = endpoint
                 .params
                 .iter()
@@ -184,19 +190,10 @@ async fn live_get_routes() {
                 };
                 args.insert(name.to_string(), value.to_string());
             }
-            match http::call(&client, DEFAULT_BASE_URL, endpoint, Some(&key), &args, None).await {
+            match get(&client, endpoint, &key, &args).await {
                 Ok(result) => {
-                    let note = result
-                        .data
-                        .get("error_name")
-                        .or(result.data.get("detail"))
-                        .and_then(Value::as_str);
-                    println!(
-                        "{:28} {} {}",
-                        endpoint.id,
-                        result.status,
-                        if result.ok { "" } else { note.unwrap_or("") }
-                    );
+                    // Only the status: error texts are response values and could name people.
+                    println!("{:28} {}", endpoint.id, result.status);
                     if result.ok {
                         collect_ids(&result.data, &mut ids);
                     }
