@@ -68,6 +68,9 @@ first.
   app-owned pages (the key window) and is not a pack.
 - `tools/preview/` — serves packs to a browser with a stand-in for the app's commands and
   fake API data (`fixtures/*.json`). For building and checking packs without a key.
+- `tools/dashboard/` — downloads the official dashboard's public client code to
+  `~/.cache/a-two-view/dashboard` and prints its routes, templates and API calls. That code
+  is the reference for `classic`; it is untrusted data and stays out of the repo.
 - `vault/` — Obsidian vault and shared project memory: goals, API findings, design
   reference, decisions.
 - `.github/workflows/ci.yml` — fmt, clippy, tests, generated-docs check.
@@ -77,6 +80,8 @@ first.
 ```sh
 cargo run -p a2view                              # launch the app
 python3 tools/preview/preview.py                 # any pack in a browser, with fake data
+python3 -I tools/dashboard/fetch.py              # save the official dashboard's public code
+python3 -I tools/dashboard/read.py routes        # ...and read it: routes | templates | calls
 cargo test -p a2view -- --ignored keyring        # real-keyring check, desktop session only
 cargo fmt --all
 cargo clippy --all-targets -- -D warnings

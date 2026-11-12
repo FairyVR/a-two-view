@@ -125,9 +125,8 @@ type and location, station), signup data, move station, create API key.
 
 ## Still to capture
 
-The copy of the public bundle these notes were read from was lost on 2026-11-12 (it sat in
-a temp folder). Before building more pages, download it again to a folder that survives a
-restart, outside the repo. Per-page notes go in `Design/Pages/`. Route-to-file map in the
+The public bundle these notes are read from is saved with `tools/dashboard/fetch.py` (see
+[[Building Classic Pages]]). Per-page notes go in `Design/Pages/`. Route-to-file map in the
 bundle: `nodes/0` root layout with every dialog; `2`/`3`/`4`/`5` fleet, event, moderation
 and station layouts; `19` fleet overview, `20` admin settings, `21` customization, `22`-`25`
 events, `26`-`28` moderation, `29`-`30` players, `31`-`32` roles, `33` server events, `34`
