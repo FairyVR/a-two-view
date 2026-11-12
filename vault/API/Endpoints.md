@@ -135,7 +135,7 @@
 - **`player.bans`**: The official player page sends include_expired=true and include_revoked=true (client code, 2026-11-12; not confirmed live).
 - **`moderation.getBan`**: Live-verified 2026-07-24. Unlike the fleet bans list, this returns `comments` and `duration` (minutes). Note `expiration` is UTC but omits the trailing Z.
 - **`moderation.updateBan`**: Live-verified 2026-07-24 (edit succeeded from FleetView). Body requires all three of reason + duration + comments (each was reported required by a 422). `reason` and `comments` are distinct fields; `duration` is echoed back verbatim to preserve the ban length.
-- **`events.fleet`**: The official fleet server-events page sends page and page_size (client code, 2026-11-12; not confirmed live).
+- **`events.fleet`**: The official fleet server-events page sends page and page_size (client code, 2026-11-12; not confirmed live). The customization pages send event_type=netvars with page_size=1 to read the latest netvars event.
 - **`events.station`**: `event_data` is a JSON string — parse it client-side.
 - **`fleetEvents.list`**: The official dashboard sends get_past_events and limit (20, 50 or 100); seen in its client code 2026-11-11, not confirmed live.
 - **`fleet.create`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.

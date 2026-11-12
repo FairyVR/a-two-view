@@ -20,19 +20,19 @@ sizes: [[Theme Tokens]].
 | `/` | Fleet picker (or "Please Login") | yes |
 | `/fleets/[fleet_id]` | Fleet overview | yes |
 | `/fleets/[fleet_id]/stations` | Stations table | yes |
-| `/fleets/[fleet_id]/stations/[station_id]` | Station overview | |
-| `…/stations/[station_id]/customization` | Station config | |
-| `…/stations/[station_id]/match-history` | Match history | |
-| `…/stations/[station_id]/server-events` | Station server events | |
-| `…/stations/[station_id]/admin-settings` | Station admin (move station, …) | |
-| `/fleets/[fleet_id]/customization` | Fleet config | |
-| `/fleets/[fleet_id]/players` and `/players/[user_id]` | Players, player detail | |
-| `/fleets/[fleet_id]/roles` and `/roles/players` | Roles, players by role | |
+| `/fleets/[fleet_id]/stations/[station_id]` | Station overview: [[Stations]] | yes |
+| `…/stations/[station_id]/customization` | Station config: [[Config]] | yes |
+| `…/stations/[station_id]/match-history` | Match history | yes |
+| `…/stations/[station_id]/server-events` | Station server events | yes |
+| `…/stations/[station_id]/admin-settings` | Station admin (move station, …) | yes |
+| `/fleets/[fleet_id]/customization` | Fleet config | yes |
+| `/fleets/[fleet_id]/players` and `/players/[user_id]` | Players, player detail: [[People]] | yes |
+| `/fleets/[fleet_id]/roles` and `/roles/players` | Roles, players by role | yes |
 | `/fleets/[fleet_id]/events`, `/events/[event_id]`, `/events/[event_id]/setup` | Scheduled events: [[Events]] | yes |
-| `/fleets/[fleet_id]/events/[event_id]/customization` | Event config | |
-| `/fleets/[fleet_id]/server-events` | Fleet server events | |
-| `/fleets/[fleet_id]/moderation` (+ `/bans`, `/reports`) | Moderation | |
-| `/fleets/[fleet_id]/admin-settings` | Fleet admin settings | |
+| `/fleets/[fleet_id]/events/[event_id]/customization` | Event config | yes |
+| `/fleets/[fleet_id]/server-events` | Fleet server events | yes |
+| `/fleets/[fleet_id]/moderation` (+ `/bans`, `/reports`) | Moderation: [[Moderation]] | yes |
+| `/fleets/[fleet_id]/admin-settings` | Fleet admin settings | yes |
 | `/account` | API keys, session keys, grants | no API for it |
 | `/admin` (+ `audit-log`, `debug-log`, `global-roles`, `global-users`, `leaderboard`) | Global admin | |
 | `/api-developer-terms-of-use`, `/auth/meta`, `/error_logging_in`, `/user/logout` | Sign-in plumbing | not needed |

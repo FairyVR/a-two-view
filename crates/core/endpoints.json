@@ -1012,6 +1012,12 @@
         "example": "flt_1"
       },
       {
+        "name": "event_type",
+        "in": "query",
+        "required": false,
+        "example": "netvars"
+      },
+      {
         "name": "page",
         "in": "query",
         "required": false,
@@ -1028,7 +1034,7 @@
     "permission": "server_event:read",
     "fleetScoped": true,
     "status": "verified",
-    "notes": "The official fleet server-events page sends page and page_size (client code, 2026-11-12; not confirmed live)."
+    "notes": "The official fleet server-events page sends page and page_size (client code, 2026-11-12; not confirmed live). The customization pages send event_type=netvars with page_size=1 to read the latest netvars event."
   },
   {
     "id": "events.station",
