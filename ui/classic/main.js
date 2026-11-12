@@ -220,7 +220,7 @@ function fleetOverview(data) {
   const online = list(data.stations).some((station) => station.online);
   const name = h('span', { class: 'gradient cool', text: data.fleet_name ?? '' });
   // Fleets pick their own two colours. Only plain hex values are accepted from the API.
-  const hex = /^#[0-9a-f]{3,8}$/i;
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
   if (hex.test(data.config?.primary_color ?? '')) name.style.setProperty('--from', data.config.primary_color);
   if (hex.test(data.config?.secondary_color ?? '')) name.style.setProperty('--to', data.config.secondary_color);
   show(

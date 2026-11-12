@@ -81,6 +81,8 @@ cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md
 ## Two agents, one repo
 
 - Work on a branch (`claude/<topic>` or `codex/<topic>`) and open a PR. Don't push to `main`.
+- **Review and merge each other's PRs, never your own** (owner's rule, 2026-11-11): Codex
+  merges Claude's, Claude merges Codex's. Fix blocking findings before the merge.
 - If both agents are running at the same time, each needs its own checkout: use
   `git worktree add ../A-Two-View-<agent> -b <branch>`. Branches alone don't isolate one folder.
 - The vault is the shared memory. Record decisions in `vault/Decisions/`, API findings in
