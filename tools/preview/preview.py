@@ -45,7 +45,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(json.dumps(data()).encode(), "application/json")
         # A symlink inside ui/ must not let the server hand out files from elsewhere.
         file = Path(self.translate_path(path)).resolve()
-        if not file.is_relative_to(UI):
+        # Folders are refused too: serving one would pick its index file without this check.
+        if not file.is_relative_to(UI) or file.is_dir():
             return self.send_error(404)
         if file.suffix == ".html" and file.is_file():
             return self.reply(file.read_bytes().replace(b"<head>", b"<head>" + TAG, 1), "text/html")
