@@ -135,6 +135,7 @@
 - **`moderation.getBan`**: Live-verified 2026-07-24. Unlike the fleet bans list, this returns `comments` and `duration` (minutes). Note `expiration` is UTC but omits the trailing Z.
 - **`moderation.updateBan`**: Live-verified 2026-07-24 (edit succeeded from FleetView). Body requires all three of reason + duration + comments (each was reported required by a 422). `reason` and `comments` are distinct fields; `duration` is echoed back verbatim to preserve the ban length.
 - **`events.station`**: `event_data` is a JSON string — parse it client-side.
+- **`fleetEvents.list`**: The official dashboard sends get_past_events and limit (20, 50 or 100); seen in its client code 2026-11-11, not confirmed live.
 - **`fleet.create`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`fleet.delete`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`fleet.config.delete`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Body is a JSON array of key names, like station.config.delete.
@@ -153,7 +154,7 @@
 - **`reports.delete`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`reports.byUser`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`reports.againstUser`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
-- **`fleetEvents.create`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. The event fields go in the QUERY string, not the body. schedule is a cron string, used when recurring is true. The dashboard also sends a body whose shape is not yet known.
+- **`fleetEvents.create`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. The event fields go in the QUERY string, not the body. schedule is a cron string, used when recurring is true. The dashboard also sends an empty object as the body.
 - **`fleetEvents.update`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet. Here the event fields go in the body.
 - **`fleetEvents.delete`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.
 - **`fleetEvents.config.get`**: Seen in the official dashboard's client code on 2026-11-11. Not called live yet.

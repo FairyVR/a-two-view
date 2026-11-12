@@ -204,3 +204,26 @@ once the path, method and auth are confirmed against the live API.
 ## New findings
 
 Add dated entries here (template: `Templates/Endpoint Finding`).
+
+## 2026-11-11: second pass over the dashboard bundle
+
+Re-read every `.GET|POST|PATCH|DELETE("/v…")` call in the current public bundle and compared
+it with `crates/core/endpoints.json`. 30 routes were missing and are now in the registry as
+`unverified` (ids `fleet.create`, `fleet.delete`, `fleet.config.delete`, `station.delete`,
+`roles.update`, `roles.assignById`, `player.roles`, `user.*`, `apiKeys.*`,
+`moderation.banByUsername`, `reports.update/delete/byUser/againstUser`, `fleetEvents.*`,
+`challenges.*`).
+
+- **The routes exist.** Without a key, each of the 10 new GET routes answers
+  `403 {"detail":"Not authenticated"}`, while a made-up path answers `404`. Only GETs were
+  probed. None has been called with a real key, so params, bodies and scopes are as read
+  from the client code, not confirmed.
+- **Still no match-history route**: `/v1/fleets/{id}/match_history` and
+  `/v2/stations/{id}/match_history` both 404.
+- The dashboard bans with `POST /v1/fleets/{fleet_id}/bans` and a body of
+  `{ username, reason, duration }`, `duration` in minutes and `-1` for permanent.
+- `POST /v2/fleets/{fleet_id}/event` takes the event's fields in the **query string**;
+  `PATCH …/event/{event_id}` takes the same fields in the body.
+- `GET /v1/user_search` is called with `?username=` by the dashboard.
+- Three registry routes are not used by the dashboard at all: `fleet.stations`,
+  `station.list`, `user.get`.

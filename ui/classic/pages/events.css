@@ -1,0 +1,8 @@
+.events-heading { text-align: center; }
+.events-table { overflow-x: auto; }
+.events-table .event-description { white-space: normal; min-width: 10rem; max-width: 22rem; overflow-wrap: anywhere; }
+.events-table td:first-child { font-weight: 700; }
+.event-details td { white-space: normal; overflow-wrap: anywhere; }
+.event-details th { width: 9rem; }
+.event-days { display: flex; flex-wrap: wrap; gap: .75rem; border: 1px solid rgb(var(--surface-500)); border-radius: var(--rounded); }
+.event-days label { display: inline-flex; align-items: center; gap: .25rem; }

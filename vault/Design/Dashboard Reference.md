@@ -28,7 +28,8 @@ sizes: [[Theme Tokens]].
 | `/fleets/[fleet_id]/customization` | Fleet config | |
 | `/fleets/[fleet_id]/players` and `/players/[user_id]` | Players, player detail | |
 | `/fleets/[fleet_id]/roles` and `/roles/players` | Roles, players by role | |
-| `/fleets/[fleet_id]/events`, `/events/[event_id]` (+ `/customization`, `/setup`) | Scheduled events | |
+| `/fleets/[fleet_id]/events`, `/events/[event_id]`, `/events/[event_id]/setup` | Scheduled events: [[Events]] | yes |
+| `/fleets/[fleet_id]/events/[event_id]/customization` | Event config | |
 | `/fleets/[fleet_id]/server-events` | Fleet server events | |
 | `/fleets/[fleet_id]/moderation` (+ `/bans`, `/reports`) | Moderation | |
 | `/fleets/[fleet_id]/admin-settings` | Fleet admin settings | |
@@ -123,6 +124,14 @@ type and location, station), signup data, move station, create API key.
 - Pages that are not built yet say so and offer the official dashboard in a window.
 
 ## Still to capture
+
+The copy of the public bundle these notes were read from was lost on 2026-11-12 (it sat in
+a temp folder). Before building more pages, download it again to a folder that survives a
+restart, outside the repo. Per-page notes go in `Design/Pages/`. Route-to-file map in the
+bundle: `nodes/0` root layout with every dialog; `2`/`3`/`4`/`5` fleet, event, moderation
+and station layouts; `19` fleet overview, `20` admin settings, `21` customization, `22`-`25`
+events, `26`-`28` moderation, `29`-`30` players, `31`-`32` roles, `33` server events, `34`
+stations, `35`-`39` station pages.
 
 - [ ] Screenshots of the signed-in pages with real data, into `Attachments/`, to check
       spacing and the pages below against the real thing

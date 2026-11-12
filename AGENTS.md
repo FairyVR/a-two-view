@@ -20,9 +20,11 @@ It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
   `libwebkit2gtk-4.1-dev`. Only Linux has been built and run so far.
 
 Status: the shell (`crates/app`) and two packs (`classic`, `explorer`) work. `classic` has
-the official dashboard's theme and frame, the fleet picker, the fleet overview and the
-stations table; its other tabs are not built. Build each against
-`vault/Design/Dashboard Reference.md`, which also lists what is left.
+the official dashboard's theme and frame, the fleet picker, the fleet overview, the stations
+table and the events pages. Its other pages are stubs in `ui/classic/pages/`: station
+pages, customization, players, roles, server events, moderation, admin settings. Build each
+against `vault/Design/Dashboard Reference.md`, which lists what is left and what is needed
+first.
 
 ## The API (do not re-derive)
 
@@ -61,8 +63,11 @@ stations table; its other tabs are not built. Build each against
 - `crates/app` — `a2view`: the Tauri shell. `main.rs` (commands, windows), `http.rs`
   (the API call), `store.rs` (settings, key index, OS keyring), `capabilities/` (who may
   call what).
-- `ui/<pack>/` — UI packs, plain static files. `ui/_app/` holds app-owned pages (the key
-  window) and is not a pack.
+- `ui/<pack>/` — UI packs, plain static files. In `classic`, `main.js` is the router,
+  `lib.js` the shared helpers, and each page is one file in `pages/`. `ui/_app/` holds
+  app-owned pages (the key window) and is not a pack.
+- `tools/preview/` — serves packs to a browser with a stand-in for the app's commands and
+  fake API data (`fixtures/*.json`). For building and checking packs without a key.
 - `vault/` — Obsidian vault and shared project memory: goals, API findings, design
   reference, decisions.
 - `.github/workflows/ci.yml` — fmt, clippy, tests, generated-docs check.
@@ -71,6 +76,7 @@ stations table; its other tabs are not built. Build each against
 
 ```sh
 cargo run -p a2view                              # launch the app
+python3 tools/preview/preview.py                 # any pack in a browser, with fake data
 cargo test -p a2view -- --ignored keyring        # real-keyring check, desktop session only
 cargo fmt --all
 cargo clippy --all-targets -- -D warnings
