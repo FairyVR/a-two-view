@@ -1010,12 +1010,25 @@
         "in": "path",
         "required": true,
         "example": "flt_1"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "example": 1
+      },
+      {
+        "name": "page_size",
+        "in": "query",
+        "required": false,
+        "example": 16
       }
     ],
     "requiresAuth": true,
     "permission": "server_event:read",
     "fleetScoped": true,
-    "status": "verified"
+    "status": "verified",
+    "notes": "The official fleet server-events page sends page and page_size (client code, 2026-11-12; not confirmed live)."
   },
   {
     "id": "events.station",

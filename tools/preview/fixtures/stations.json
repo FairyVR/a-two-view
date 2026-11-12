@@ -1,0 +1,77 @@
+{
+  "station.get": {
+    "station_id": "s-1",
+    "fleet_id": "f-1",
+    "session_id": "65289-preview-session",
+    "station_name": "63D2_Phoebe_Equinox",
+    "region": "eu-central-1",
+    "ip": "192.0.2.10:22740",
+    "version": "65289",
+    "created": "2026-11-11T18:00:00Z",
+    "online": true,
+    "last_event": "2026-11-12T09:00:00Z",
+    "player_count": 3,
+    "disabled": false,
+    "config": {
+      "primary_color": "#ff8800",
+      "secondary_color": "#8844ff"
+    }
+  },
+  "events.station": {
+    "page": {
+      "total_items": 40,
+      "item_count": 2,
+      "page_size": 16,
+      "page": 1,
+      "pages": 3
+    },
+    "items": [
+      {
+        "idx": 1002,
+        "event_type": "gamemode_stopped",
+        "station_id": "s-1",
+        "event_data": "{\"slot_id\": \"competitive\", \"event_trigger\": \"score_limit\", \"scores\": [5, 3], \"players\": [{\"name\": \"Nova\", \"os_version\": \"Android 14\", \"device_type\": \"Oculus|Quest|eureka\", \"client_fps\": 72.01, \"missed_input_pct\": 0.012, \"net\": {\"packet_loss_in_pct\": 0.4, \"packet_loss_out_pct\": 0.2, \"bandwidth_in_kbps\": 310, \"bandwidth_out_kbps\": 45, \"jitter_ms\": 4}, \"duration_s\": 602.4}, {\"name\": \"Rook\", \"os_version\": \"Android 14\", \"device_type\": \"Oculus|Quest|Qualcomm Technologies, Inc KONA\", \"client_fps\": 68.5, \"missed_input_pct\": 0.031, \"net\": {\"packet_loss_in_pct\": 1.9, \"packet_loss_out_pct\": 0.1, \"bandwidth_in_kbps\": 280, \"bandwidth_out_kbps\": 51, \"jitter_ms\": 11}, \"duration_s\": 590}, {\"name\": \"<b>Mallory</b>\", \"os_version\": \"Android 14\", \"device_type\": \"Some|Other|device\", \"client_fps\": 71.2, \"missed_input_pct\": 0.004, \"net\": {\"packet_loss_in_pct\": 0.0, \"packet_loss_out_pct\": 0.7, \"bandwidth_in_kbps\": 355, \"bandwidth_out_kbps\": 40, \"jitter_ms\": 6}, \"duration_s\": 120.9}], \"server_stats\": {\"frames_total\": 18072000, \"frames_skipped\": 12, \"slow_frame_count\": 40, \"slow_frame_avg_ms\": 21.5, \"slow_frame_max_ms\": 88, \"fps\": 30.0}}",
+        "timestamp": "2026-11-12T08:40:00Z"
+      },
+      {
+        "idx": 1001,
+        "event_type": "gamemode_stopped",
+        "station_id": "s-1",
+        "event_data": "{\"slot_id\": \"social\", \"event_trigger\": \"all_players_left\", \"scores\": [0, 0], \"players\": []}",
+        "timestamp": "2026-11-12T07:10:00Z"
+      }
+    ]
+  },
+  "events.fleet": {
+    "page": {
+      "total_items": 3,
+      "item_count": 3,
+      "page_size": 16,
+      "page": 1,
+      "pages": 1
+    },
+    "items": [
+      {
+        "idx": 2003,
+        "event_type": "state",
+        "station_id": "s-1",
+        "event_data": "{\"players\": [{\"playerName\": \"Nova\"}, {\"playerName\": \"Rook\"}, {\"playerName\": \"<b>Mallory</b>\"}], \"districtPopulations\": {\"spine\": 3}}",
+        "timestamp": "2026-11-12T09:00:00Z"
+      },
+      {
+        "idx": 2002,
+        "event_type": "gamemode_stopped",
+        "station_id": "s-1",
+        "event_data": "{\"slot_id\": \"social\", \"event_trigger\": \"all_players_left\", \"scores\": [0, 0], \"players\": []}",
+        "timestamp": "2026-11-12T07:10:00Z"
+      },
+      {
+        "idx": 2001,
+        "event_type": "state",
+        "station_id": "s-3",
+        "event_data": "not json <i>at all</i>",
+        "timestamp": "2026-11-12T06:00:00"
+      }
+    ]
+  }
+}

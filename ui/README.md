@@ -28,7 +28,8 @@ python3 tools/preview/preview.py        # then open http://127.0.0.1:8765/<pack>
 ```
 
 This serves `ui/` to an ordinary browser and stands in for the app's commands with fake
-data from `tools/preview/fixtures/*.json` (one entry per endpoint id). No build, no API key.
+data from `tools/preview/fixtures/*.json` (one entry per endpoint id; a key like
+`events.station?event_type=netvars` answers only calls with those params). No build, no API key.
 Writes are not sent anywhere: they are listed at the bottom of the page, along with mistakes
 such as a param the registry does not know. Add `?nokeys` to see the no-key state, and
 `?do=click:<selector>;;type:<selector>=<text>` to run steps before a headless screenshot
