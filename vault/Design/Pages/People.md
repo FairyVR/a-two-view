@@ -146,3 +146,26 @@ CSP test, or live API writes were possible. Claude should visually check both ro
 the Add Players dialog. Existing registry verification statuses remain unchanged. Clipboard
 uses the browser API; failures are displayed, but native clipboard access was not tested.
 This dated handoff is the dev note because the explicit ownership list excludes the shared Dev Log.
+
+## Roles polish — 2026-11-12
+
+Owner-requested changes on `codex/roles-polish`, extending the official node-31 roles list:
+
+- Search roles beside refresh filters locally as you type by name, description or permission,
+  case-insensitively. Clearing search restores all roles; unmatched searches show "No roles match".
+- Clicking a role row opens its detail route. The name remains a real link for keyboard and
+  middle-click navigation; clicks on links/buttons and their descendants bypass the row handler.
+- `global:level_editor` and `level_editor` join the shared permission list, under Level Editor
+  on the detail page and in create/modify autocomplete. These are owner-requested additions,
+  not scopes found in the official editor. No permission hints or live verification were added.
+
+Validation: `sh tools/check-js.sh` and `git diff --check` passed. Temporary Linkedom checks
+covered name/description/permission search, mixed case, clearing/no matches, row navigation,
+link/button descendants, empty/read-error states, Level Editor grouping, permission write
+payloads preserving existing scopes, and both dialog lists. Preview on port 8793 serves the
+updated module. No shared files or registry changes were needed.
+
+Not checked: Firefox exited 46 before launch (`cannot create transient scope`, DBus InvalidArgs,
+`Process 3 is a kernel thread, refusing`). Claude must check the visual layout and native
+keyboard/middle-click behavior. Real Tauri CSP and live API writes were not checked.
+This dated handoff is the dev note; the shared Dev Log is outside the assigned files.
