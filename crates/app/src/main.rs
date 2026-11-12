@@ -6,6 +6,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod http;
+#[cfg(test)]
+mod live;
 mod store;
 
 use serde::{Deserialize, Serialize};

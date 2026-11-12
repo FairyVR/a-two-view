@@ -227,3 +227,25 @@ it with `crates/core/endpoints.json`. 30 routes were missing and are now in the 
 - `GET /v1/user_search` is called with `?username=` by the dashboard.
 - Three registry routes are not used by the dashboard at all: `fleet.stations`,
   `station.list`, `user.get`.
+
+## 2026-11-12: live check with the owner's key
+
+`cargo test -p a2view -- --ignored live_get_routes --nocapture` (in `crates/app/src/live.rs`)
+sends every registry GET route with the first key stored in the app, and writes only the
+shape of each answer (field names and types, no values) to `target/live-shapes.json`. It
+never sends anything but GET.
+
+- 25 of 30 GET routes answered 200. `player.roles`, `reports.byUser`, `reports.againstUser`,
+  `fleetEvents.config.get` and `fleetEvents.signups` are now `verified`.
+- 401 `Invalid Permissions` with a fleet-admin key: `user.search`, `user.list`, `user.get`,
+  `apiKeys.list` (needs the key's own user id, which an API key cannot look up) and
+  `challenges.list`. These look global-admin only.
+- `player.search` answers 422 without a `username` or `search_string`.
+- **`fleet.list` lists every public fleet**, not only the key's own: of 10 fleets tried, one
+  answered `fleet.get`. A key's own fleets can only be found by trying them.
+- **Config values come back typed** (`true`, `600`, `-12.5`), not as strings, in
+  `fleet.config.get`, `station.config.get` and `station.get`'s `config`. Writes still need
+  strings (see `station.config.set`). The config editor handles both.
+- Shapes match what `classic` reads: lists are `{ items, page }` (players, bans per player,
+  reports, server events, fleet stations), `{ bans }`, `{ roles }`, `{ users }`, `{ events }`,
+  `{ signups }`; `event_data` in server events is a JSON string.
