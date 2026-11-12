@@ -1,0 +1,222 @@
+{
+  "player.listByFleet": {
+    "items": [
+      {
+        "user_id": "u-1",
+        "username": "Nova",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
+      },
+      {
+        "user_id": "u-2",
+        "username": "Rook",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
+      },
+      {
+        "user_id": "u-3",
+        "username": "<b>Mallory</b>",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
+      }
+    ],
+    "page": {
+      "total_items": 3,
+      "pages": 1,
+      "page": 1,
+      "page_size": 16
+    }
+  },
+  "player.get": {
+    "user_id": "u-1",
+    "username": "Nova",
+    "discord_id": null,
+    "created": "2026-01-01T12:00:00Z",
+    "last_login": "2026-11-12T09:00:00Z",
+    "roles": null,
+    "ban": []
+  },
+  "player.roles": {
+    "roles": [
+      {
+        "role_id": "r-1",
+        "fleet_id": "f-1",
+        "role_name": "Admin",
+        "role_description": "Fleet administrators",
+        "permissions": [
+          "admin"
+        ]
+      },
+      {
+        "role_id": "r-2",
+        "fleet_id": "f-1",
+        "role_name": "Moderator",
+        "role_description": "Keeps the fleet welcoming",
+        "permissions": [
+          "user_ban:write",
+          "user_ban:revoke"
+        ]
+      }
+    ]
+  },
+  "roles.list": {
+    "roles": [
+      {
+        "role_id": "r-1",
+        "fleet_id": "f-1",
+        "role_name": "Admin",
+        "role_description": "Fleet administrators",
+        "permissions": [
+          "admin"
+        ]
+      },
+      {
+        "role_id": "r-2",
+        "fleet_id": "f-1",
+        "role_name": "Moderator",
+        "role_description": "Keeps the fleet welcoming",
+        "permissions": [
+          "user_ban:write",
+          "user_ban:revoke"
+        ]
+      }
+    ]
+  },
+  "roles.members": {
+    "users": [
+      {
+        "user_id": "u-1",
+        "username": "Nova",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
+      },
+      {
+        "user_id": "u-2",
+        "username": "Rook",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
+      },
+      {
+        "user_id": "u-3",
+        "username": "<b>Mallory</b>",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
+      }
+    ]
+  },
+  "user.search": {
+    "items": [
+      {
+        "user_id": "u-1",
+        "username": "Nova",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
+      },
+      {
+        "user_id": "u-2",
+        "username": "Rook",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
+      },
+      {
+        "user_id": "u-3",
+        "username": "<b>Mallory</b>",
+        "discord_id": null,
+        "created": "2026-01-01T12:00:00Z",
+        "last_login": "2026-11-12T09:00:00Z",
+        "roles": null,
+        "ban": []
+      }
+    ]
+  },
+  "player.search": {
+    "items": [
+      "Nova",
+      "Rook",
+      "<b>Mallory</b>"
+    ]
+  },
+  "roles.create": {
+    "role_id": "r-new"
+  },
+  "roles.assign": {
+    "success": true,
+    "user_exists": true
+  },
+  "player.bans": {
+    "items": [
+      {
+        "ban_id": "ban-1",
+        "created_by": "Rook",
+        "reason": "Example expired ban",
+        "timestamp": "2026-01-01T12:00:00Z",
+        "expiration": "2026-01-02T12:00:00Z",
+        "revoked": false
+      },
+      {
+        "ban_id": "ban-2",
+        "created_by": "Nova",
+        "reason": "<b>Plain text</b>",
+        "timestamp": "2026-01-01T12:00:00Z",
+        "expiration": null,
+        "revoked": true
+      }
+    ]
+  },
+  "reports.byUser": {
+    "items": [
+      {
+        "report_id": "report-1",
+        "fleet_id": "f-1",
+        "reporting_username": "Rook",
+        "reported_username": "Nova",
+        "reporting_player_id": "u-2",
+        "reported_player_id": "u-1",
+        "reason": "Example report",
+        "comments": "<b>Plain text</b>",
+        "created": "2026-11-10T12:00:00Z",
+        "updated": "2026-11-10T12:00:00Z"
+      }
+    ]
+  },
+  "reports.againstUser": {
+    "items": [
+      {
+        "report_id": "report-1",
+        "fleet_id": "f-1",
+        "reporting_username": "Rook",
+        "reported_username": "Nova",
+        "reporting_player_id": "u-2",
+        "reported_player_id": "u-1",
+        "reason": "Example report",
+        "comments": "<b>Plain text</b>",
+        "created": "2026-11-10T12:00:00Z",
+        "updated": "2026-11-10T12:00:00Z"
+      }
+    ]
+  }
+}
