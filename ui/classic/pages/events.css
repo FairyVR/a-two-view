@@ -6,5 +6,3 @@
 .event-details th { width: 9rem; }
 .event-days { display: flex; flex-wrap: wrap; gap: .75rem; border: 1px solid rgb(var(--surface-500)); border-radius: var(--rounded); }
 .event-days label { display: inline-flex; align-items: center; gap: .25rem; }
-.i-plus { --i: url(../icons/plus.svg); }
-.i-application-braces-outline { --i: url(../icons/application-braces-outline.svg); }

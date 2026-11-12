@@ -20,9 +20,11 @@ It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
   `libwebkit2gtk-4.1-dev`. Only Linux has been built and run so far.
 
 Status: the shell (`crates/app`) and two packs (`classic`, `explorer`) work. `classic` has
-the official dashboard's theme and frame, the fleet picker, the fleet overview and the
-stations table; its other tabs are not built. Build each against
-`vault/Design/Dashboard Reference.md`, which also lists what is left.
+the official dashboard's theme and frame, the fleet picker, the fleet overview, the stations
+table and the events pages. Its other pages are stubs in `ui/classic/pages/`: station
+pages, customization, players, roles, server events, moderation, admin settings. Build each
+against `vault/Design/Dashboard Reference.md`, which lists what is left and what is needed
+first.
 
 ## The API (do not re-derive)
 

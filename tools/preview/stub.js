@@ -13,7 +13,7 @@
       box = document.createElement('pre');
       box.id = 'preview-log';
       box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;margin:0;padding:6px 10px;max-height:30vh;overflow:auto;background:#000c;color:#9f9;font:12px monospace;white-space:pre-wrap;border-radius:0';
-      (document.querySelector('dialog[open]') ?? document.body).append(box);
+      document.body.append(box);
     }
     box.textContent = log.join('\n');
   }
@@ -59,20 +59,36 @@
   };
 
   // For screenshots: ?do=click:<selector>;;type:<selector>=<text>;;… runs the steps in
-  // order, half a second apart, once the page has loaded.
-  const steps = (new URLSearchParams(location.search).get('do') ?? '').split(';;').filter(Boolean);
-  window.addEventListener('load', async () => {
+  // order (each waits up to 2s for its element) and holds the page's load event until they are done, because a
+  // headless browser takes its screenshot at load. ?settle holds it without any steps.
+  const query = new URLSearchParams(location.search);
+  const steps = (query.get('do') ?? '').split(';;').filter(Boolean);
+  if (steps.length || query.has('settle')) {
+    const hold = document.createElement('script');
+    hold.src = `/__preview/wait?${1200 + steps.length * 500}`;
+    document.head.append(hold);
+  }
+  window.addEventListener('DOMContentLoaded', async () => {
     for (const step of steps) {
-      await new Promise((done) => setTimeout(done, 500));
       const [verb, rest] = [step.slice(0, step.indexOf(':')), step.slice(step.indexOf(':') + 1)];
-      const [selector, text] = verb === 'type' ? [rest.slice(0, rest.indexOf('=')), rest.slice(rest.indexOf('=') + 1)] : [rest];
-      const node = document.querySelector(selector);
-      if (!node) note(`MISTAKE preview step found nothing for ${selector}`);
-      else if (verb === 'type') {
-        node.value = text;
-        node.dispatchEvent(new Event('input', { bubbles: true }));
-        node.dispatchEvent(new Event('change', { bubbles: true }));
-      } else node.click();
+      // The text is everything after the LAST "=", so selectors may contain "=".
+      const cut = verb === 'type' ? rest.lastIndexOf('=') : rest.length;
+      const selector = rest.slice(0, cut);
+      try {
+        let node = null;
+        for (let tries = 0; tries < 20 && !(node = document.querySelector(selector)); tries++) {
+          await new Promise((done) => setTimeout(done, 100));
+        }
+        await new Promise((done) => setTimeout(done, 150));
+        if (!node) note(`MISTAKE preview step found nothing for ${selector}`);
+        else if (verb === 'type') {
+          node.value = rest.slice(cut + 1);
+          node.dispatchEvent(new Event('input', { bubbles: true }));
+          node.dispatchEvent(new Event('change', { bubbles: true }));
+        } else node.click();
+      } catch (err) {
+        note(`MISTAKE preview step "${step}": ${err}`);
+      }
     }
   });
 })();

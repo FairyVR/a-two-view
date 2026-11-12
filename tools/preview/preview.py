@@ -10,6 +10,7 @@ The real app is stricter in one way: its content security policy is not applied 
 """
 import json
 import sys
+import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,7 +33,11 @@ def data():
 
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
+        if path == "/__preview/wait":
+            # The page's load event waits for this, which holds back a headless screenshot.
+            time.sleep(min(int(query or 0), 20000) / 1000)
+            return self.reply(b"", "text/javascript")
         if path == "/__preview/stub.js":
             return self.reply((HERE / "stub.js").read_bytes(), "text/javascript")
         if path == "/__preview/data.json":

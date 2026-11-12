@@ -49,10 +49,8 @@ explicit selections without blocking submission.
 
 ## Differences in classic
 
-- **Registry gap:** `fleetEvents.list` only declares `fleetId`. Node 22's `u()`
-  sends query `{ get_past_events: a(T), limit: a(S) }` to the registered list route.
-  View Past Events and Number of events to load are omitted until those params
-  are registered; silently dropped controls would be misleading.
+- View Past Events and Number of events to load (20/50/100) were added on 2026-11-12, once
+  `get_past_events` and `limit` were in the registry (read from node 22; not confirmed live).
 - API keys do not expose the signed-in player identity. Signup asks for a User ID
   in addition to the official free-text field. As requested, classic displays
   returned signup user IDs with confirmed Revoke Signup actions. The official

@@ -1,4 +1,4 @@
-import { api, dateTime, dialog, failure, h, icon, list, loadingBar, parseTime, refreshButton, rerender, show, statusChip, subtabs, tab } from '../lib.js';
+import { api, dateTime, dialog, failure, h, icon, list, loadingBar, parseTime, prefs, refreshButton, rerender, show, statusChip, subtabs, tab, toggle } from '../lib.js';
 import { eventFields, recurrence } from './event-form.js';
 import detail from './event-detail.js';
 import setup from './event-setup.js';
@@ -46,10 +46,18 @@ export default async function events({ fleetId, fleet, base, rest, fresh }) {
     window.addEventListener('hashchange', () => modal.close(), { once: true });
   };
   const heading = h('header', { class: 'events-heading' }, h('h1', { class: 'h1', text: 'Fleet Events' }), h('p', { text: 'Create and modify fleet events.' }));
-  const toolbar = h('div', { class: 'toolbar' }, h('button', { class: 'btn ghost-primary', type: 'button', onclick: create }, 'Create new Event', icon('plus')), refreshButton(rerender));
+  const limit = ['20', '50', '100'].includes(prefs.get('eventLimit')) ? prefs.get('eventLimit') : '20';
+  const limitSelect = h('select', { class: 'select', onchange: (e) => { prefs.set('eventLimit', e.target.value); rerender(); } },
+    ['20', '50', '100'].map((value) => h('option', { value, text: value })));
+  limitSelect.value = limit;
+  const toolbar = h('div', { class: 'toolbar' },
+    h('button', { class: 'btn ghost-primary', type: 'button', onclick: create }, 'Create new Event', icon('plus')),
+    toggle('View Past Events', 'pastEvents'),
+    h('label', {}, 'Number of events to load ', limitSelect),
+    refreshButton(rerender));
   show(heading, toolbar, loadingBar('Loading events'));
   try {
-    const data = await api('fleetEvents.list', { fleetId });
+    const data = await api('fleetEvents.list', { fleetId, get_past_events: prefs.get('pastEvents') === '1', limit: Number(limit) });
     if (!fresh()) return;
     const rows = list(data?.events).map(event => {
       const start = parseTime(event.start_time);

@@ -31,7 +31,8 @@ This serves `ui/` to an ordinary browser and stands in for the app's commands wi
 data from `tools/preview/fixtures/*.json` (one entry per endpoint id). No build, no API key.
 Writes are not sent anywhere: they are listed at the bottom of the page, along with mistakes
 such as a param the registry does not know. Add `?nokeys` to see the no-key state, and
-`?do=click:<selector>;;type:<selector>=<text>` to run steps before a screenshot. It does not
+`?do=click:<selector>;;type:<selector>=<text>` to run steps before a headless screenshot
+(`?settle` just waits for the page to finish drawing). It does not
 apply the app's content security policy, so check the pack in the real app before merging.
 
 Rules the app enforces:
