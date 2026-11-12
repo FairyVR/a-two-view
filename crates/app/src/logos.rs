@@ -101,14 +101,15 @@ impl Logos {
             entry.address.clone()
         };
         let image = fetch(&self.client, &address).await;
-        // Keep the answer only if the fleet still has this address: it may have changed meanwhile.
-        if let Some(entry) = self.entries.lock().unwrap().get_mut(fleet_id)
-            && entry.address == address
-        {
-            entry.failed_at = image.is_none().then(Instant::now);
-            entry.image = image.clone();
+        // Use the answer only if the fleet still has this address: it may have changed meanwhile.
+        match self.entries.lock().unwrap().get_mut(fleet_id) {
+            Some(entry) if entry.address == address => {
+                entry.failed_at = image.is_none().then(Instant::now);
+                entry.image = image.clone();
+                image
+            }
+            _ => None,
         }
-        image
     }
 }
 
