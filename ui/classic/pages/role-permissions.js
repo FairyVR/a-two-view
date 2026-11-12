@@ -8,10 +8,13 @@ user_data:read user_login user_permissions:read user_roles:read user_roles:write
 user_ban_short:write user_ban:update user_ban:revoke user_mute user_kick user_warn global_voip dev_inputs
 key_holder key_holder_circuitlounge key_holder_driftplex key_holder_complex key_holder_office
 color:red color:yellow color:green anonymous_mode fleet_report:read fleet_report:write
-self:fleet_report:read self:fleet_report:write`.split(/\s+/);
+self:fleet_report:read self:fleet_report:write
+global:level_editor level_editor`.split(/\s+/);
 
 export function permissionGroup(scope) {
   if (scope === 'admin') return 'Full control';
+  // Owner-requested scopes, beyond the official editor's list.
+  if (scope === 'global:level_editor' || scope === 'level_editor') return 'Level Editor';
   if (/^(global:|self:)/.test(scope)) return 'Global';
   if (scope.startsWith('fleet_report:')) return 'Reports';
   if (scope.startsWith('fleet:')) return 'Fleet';
