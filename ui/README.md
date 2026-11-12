@@ -5,7 +5,7 @@ user can switch between them. Packs are how very different interfaces live side 
 
 ```
 ui/
-  classic/     default pack; will mirror the official A2 dashboard
+  classic/     default pack; mirrors the official A2 dashboard
   explorer/    browse and call every API endpoint by hand
   _app/        app-owned pages (the API key window). Not a pack.
 ```
@@ -20,6 +20,19 @@ ui/
 3. Add `index.html`. Plain HTML/CSS/JS works with no build step. If you use a framework,
    commit its built output here; the app only serves static files.
 4. `cargo run -p a2view` and pick the pack from any pack's UI switcher.
+
+## Previewing a pack without the app
+
+```sh
+python3 tools/preview/preview.py        # then open http://127.0.0.1:8765/<pack>/index.html
+```
+
+This serves `ui/` to an ordinary browser and stands in for the app's commands with fake
+data from `tools/preview/fixtures/*.json` (one entry per endpoint id). No build, no API key.
+Writes are not sent anywhere: they are listed at the bottom of the page, along with mistakes
+such as a param the registry does not know. Add `?nokeys` to see the no-key state, and
+`?do=click:<selector>;;type:<selector>=<text>` to run steps before a screenshot. It does not
+apply the app's content security policy, so check the pack in the real app before merging.
 
 Rules the app enforces:
 

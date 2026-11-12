@@ -1,0 +1,78 @@
+// Stand-in for the app's commands, used only by tools/preview/preview.py.
+// It follows the contract in ui/README.md. Nothing here ships in the app.
+(() => {
+  const data = fetch('/__preview/data.json').then((res) => res.json());
+  const pack = location.pathname.split('/')[1];
+  const log = [];
+
+  // Writes and mistakes are listed at the bottom of the page, so they show in a screenshot.
+  function note(text) {
+    log.push(text);
+    let box = document.getElementById('preview-log');
+    if (!box) {
+      box = document.createElement('pre');
+      box.id = 'preview-log';
+      box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;margin:0;padding:6px 10px;max-height:30vh;overflow:auto;background:#000c;color:#9f9;font:12px monospace;white-space:pre-wrap;border-radius:0';
+      (document.querySelector('dialog[open]') ?? document.body).append(box);
+    }
+    box.textContent = log.join('\n');
+  }
+
+  async function endpointCall({ endpointId, params, body }) {
+    const { registry, fixtures } = await data;
+    const endpoint = registry.find((entry) => entry.id === endpointId);
+    if (!endpoint) throw `unknown endpoint "${endpointId}"`;
+    const given = params ?? {};
+    for (const param of endpoint.params ?? []) {
+      if (param.required && !(param.name in given)) throw `${endpointId}: missing required param "${param.name}"`;
+    }
+    for (const [name, value] of Object.entries(given)) {
+      if (value !== null && typeof value === 'object') throw `param "${name}" must be text, a number or a boolean`;
+      // The app drops params the registry does not list, without saying so.
+      if (!(endpoint.params ?? []).some((param) => param.name === name)) note(`MISTAKE ${endpointId}: param "${name}" is not in the registry and would be dropped`);
+    }
+    const fixture = fixtures[endpointId];
+    if (endpoint.method !== 'GET') note(`${endpoint.method} ${endpointId} ${JSON.stringify(given)} ${body === undefined || body === null ? '' : JSON.stringify(body)}`);
+    if (fixture === undefined && endpoint.method === 'GET') {
+      return { ok: false, status: 404, data: { detail: `No preview fixture for ${endpointId}` }, durationMs: 1 };
+    }
+    return { ok: true, status: 200, data: structuredClone(fixture ?? { success: true }), durationMs: 1 };
+  }
+
+  const commands = {
+    registry_list: async () => (await data).registry,
+    endpoint_call: endpointCall,
+    credentials_list: async () => (new URLSearchParams(location.search).has('nokeys') ? [] : [{ id: 'preview', label: 'Preview' }]),
+    credentials_manage: async () => note('credentials_manage (opens the key window in the app)'),
+    settings_get: async () => ({ uiPack: pack }),
+    settings_update: async ({ patch }) => {
+      if (patch?.uiPack) location.href = `/${patch.uiPack}/index.html`;
+      return { uiPack: patch?.uiPack ?? pack };
+    },
+    ui_packs_list: async () => (await data).packs,
+    dashboard_open: async () => note('dashboard_open (opens the official site in the app)'),
+  };
+  window.__TAURI__ = {
+    core: {
+      invoke: (name, args) => (commands[name] ? commands[name](args ?? {}) : Promise.reject(`${name} is not allowed`)),
+    },
+  };
+
+  // For screenshots: ?do=click:<selector>;;type:<selector>=<text>;;… runs the steps in
+  // order, half a second apart, once the page has loaded.
+  const steps = (new URLSearchParams(location.search).get('do') ?? '').split(';;').filter(Boolean);
+  window.addEventListener('load', async () => {
+    for (const step of steps) {
+      await new Promise((done) => setTimeout(done, 500));
+      const [verb, rest] = [step.slice(0, step.indexOf(':')), step.slice(step.indexOf(':') + 1)];
+      const [selector, text] = verb === 'type' ? [rest.slice(0, rest.indexOf('=')), rest.slice(rest.indexOf('=') + 1)] : [rest];
+      const node = document.querySelector(selector);
+      if (!node) note(`MISTAKE preview step found nothing for ${selector}`);
+      else if (verb === 'type') {
+        node.value = text;
+        node.dispatchEvent(new Event('input', { bubbles: true }));
+        node.dispatchEvent(new Event('change', { bubbles: true }));
+      } else node.click();
+    }
+  });
+})();
