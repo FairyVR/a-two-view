@@ -1,0 +1,7 @@
+.panel { display: grid; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 12px; }
+.panel p { margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+.switch { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+em { color: var(--dim); font-style: normal; }

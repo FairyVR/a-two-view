@@ -42,7 +42,10 @@ built. None of it has been tried with a real API key yet.
 - Only mark an endpoint `verified` once its path, method and auth are confirmed live.
 - **Never hide anything on a guess about permissions.** The server is the authority. A section
   may be hidden only after a read for it answered 401 `Invalid Permissions` (`canRead` in
-  `ui/classic/lib.js`); writes are always offered and the server answers.
+  `ui/classic/lib.js`). The one exception, at the owner's request: Admin Settings shows only
+  when every fleet read is allowed. Other writes are always offered and the server answers.
+- **Additional options** (app setting, off by default, only the app-owned settings window can
+  turn it on): delete fleet, move or delete station, and restart are hidden while it is off.
 - **The pack contract is `ui/README.md`.** A pack may call only what
   `crates/app/capabilities/pack.json` grants. A new command goes in three places: the
   function and `generate_handler!` in `crates/app/src/main.rs`, the list in

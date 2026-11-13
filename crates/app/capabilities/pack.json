@@ -11,6 +11,7 @@
     "allow-settings-get",
     "allow-settings-update",
     "allow-ui-packs-list",
+    "allow-settings-open",
     "allow-dashboard-open"
   ]
 }

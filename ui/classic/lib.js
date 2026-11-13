@@ -64,7 +64,9 @@ export const forgetAccess = () => access.clear();
 
 // The read each fleet tab needs. As on the official site, a tab the key cannot read is not
 // shown; here that is learned by asking, since an API key's scopes cannot be looked up.
-// Admin Settings is not here: it holds only writes, which no read can vouch for.
+// Admin Settings holds only writes, so no read of its own can vouch for it; it shows only
+// when every read below is allowed (the owner's choice: `admin` grants all of them, and any
+// refused read proves the key is not admin).
 const TAB_READS = {
   stations: [['fleet.stations', { page_size: 1 }]],
   customization: [['fleet.config.get', {}]],
@@ -75,13 +77,16 @@ const TAB_READS = {
   moderation: [['reports.list', { limit: 1 }], ['moderation.bans', {}]], // either one is enough
 };
 
-// The fleet tabs to hide: those whose reads were all refused.
+// The fleet tabs to hide: those whose reads were all refused, and Admin Settings unless
+// every read was allowed.
 export async function fleetRefused(fleetId) {
   const entries = await Promise.all(Object.entries(TAB_READS).map(async ([slug, reads]) => {
     const answers = await Promise.all(reads.map(([id, params]) => canRead(id, { fleetId, ...params })));
-    return [slug, answers.some(Boolean)];
+    return [slug, answers.some(Boolean), answers.every(Boolean)];
   }));
-  return new Set(entries.filter(([, allowed]) => !allowed).map(([slug]) => slug));
+  const hidden = new Set(entries.filter(([, any]) => !any).map(([slug]) => slug));
+  if (!entries.every(([, , all]) => all)) hidden.add('admin-settings');
+  return hidden;
 }
 
 // Every fleet this key can open. fleet.list names every public fleet, so each is tried.
@@ -114,6 +119,10 @@ export function fleetLogo(fleetId, className) {
   }, () => {});
   return img;
 }
+// App settings the pages need, filled in at start-up. `additionalOptions` shows actions that
+// are hard to undo; it is off unless the user turns it on in the app's settings window.
+export const appSettings = { additionalOptions: false };
+
 export const manageKeys = () => invoke('credentials_manage').catch((err) => show(failure(err)));
 export const openDashboard = () => invoke('dashboard_open').catch((err) => show(failure(err)));
 

@@ -1,12 +1,11 @@
 // "/" : the fleet picker.
-import { $, api, canRead, failure, fleetLogo, h, list, loadingBar, pager, prefs, refreshButton, rerender, show, statusChip, toggle }
+import { api, canRead, failure, fleetLogo, h, list, loadingBar, pager, prefs, refreshButton, rerender, show, statusChip, toggle }
   from '../lib.js';
 
 let page = 1;
 export const resetHome = () => { page = 1; };
 
-export default async function home({ keys, fresh }) {
-  const label = keys.find((key) => key.id === $('credential').value)?.label ?? '';
+export default async function home({ fresh }) {
   const onlineOnly = prefs.get('onlineFleets') === '1';
   // fleet.list names every public fleet; by default show only the ones this key can open.
   const mineOnly = prefs.get('myFleets') !== '0';
@@ -19,7 +18,7 @@ export default async function home({ keys, fresh }) {
     rerender();
   };
   show(
-    h('h1', { class: 'h1', text: 'Welcome ' }, h('span', { class: 'gradient', text: label }), '!'),
+    h('h1', { class: 'h1', text: 'Welcome to the ' }, h('span', { class: 'gradient', text: 'Dashboard Suite' }), '!'),
     h('h4', { class: 'h4', text: 'Please choose a fleet:' }),
     h('div', { class: 'toolbar' },
       h('div', { class: 'toolbar' }, toggle('Only show online fleets', 'onlineFleets', firstPage),

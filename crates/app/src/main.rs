@@ -240,6 +240,13 @@ fn ui_packs_list<R: Runtime>(app: AppHandle<R>) -> Vec<Pack> {
 
 /// Opens the official dashboard in its own window. That window loads a remote page, so
 /// Tauri gives it no access to any command here.
+/// Opens the app-owned settings window (official dashboard, API keys, UI, additional options).
+#[tauri::command]
+async fn settings_open<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    let url = WebviewUrl::App("_app/settings.html".into());
+    open_window(&app, "settings", url, "A-Two-View settings", (480.0, 560.0))
+}
+
 #[tauri::command]
 async fn dashboard_open<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     let url = WebviewUrl::External(DASHBOARD_URL.parse().expect("constant URL is valid"));
@@ -250,6 +257,24 @@ async fn dashboard_open<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
         "Orion Drift Dashboard",
         (1280.0, 800.0),
     )
+}
+
+// ── Commands for the app-owned settings window only (capabilities/settings.json) ────
+
+/// Turns the additional options on or off and reloads the main window so the pack sees it.
+/// Only the settings window may call this: a pack must not switch it on by itself.
+#[tauri::command]
+fn options_set<R: Runtime>(
+    app: AppHandle<R>,
+    additional_options: bool,
+) -> Result<store::Settings, String> {
+    let mut settings = load_settings(&app);
+    settings.additional_options = additional_options;
+    store::write(&config_file(&app, "settings.json")?, &settings)?;
+    if let Some(main) = app.get_webview_window("main") {
+        main.eval("location.reload()").map_err(|e| e.to_string())?;
+    }
+    Ok(settings)
 }
 
 // ── Commands for the app-owned key window only (capabilities/keys.json) ─────────────
@@ -287,7 +312,9 @@ fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             settings_get,
             settings_update,
             ui_packs_list,
+            settings_open,
             dashboard_open,
+            options_set,
         ])
 }
 
@@ -418,6 +445,18 @@ mod tests {
     }
 
     #[test]
+    fn only_the_settings_window_can_turn_on_additional_options() {
+        let app = app();
+        let main = window(&app, "main");
+        let settings = window(&app, "settings");
+        assert!(denied(invoke(&main, "options_set", LOCAL)));
+        assert!(!denied(invoke(&main, "settings_open", LOCAL)));
+        let result = invoke(&settings, "options_set", LOCAL);
+        assert!(result.is_err() && !denied(result.clone()), "{result:?}");
+        assert!(denied(invoke(&settings, "endpoint_call", LOCAL)));
+    }
+
+    #[test]
     fn remote_pages_and_other_windows_can_call_nothing() {
         let app = app();
         let dashboard = window(&app, "dashboard");
@@ -426,6 +465,7 @@ mod tests {
             "registry_list",
             "endpoint_call",
             "fleet_logo",
+            "options_set",
             "credentials_list",
             "credential_add",
         ] {

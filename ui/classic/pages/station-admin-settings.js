@@ -1,6 +1,6 @@
 // "/fleets/:id/stations/:stationId/admin-settings" : delete or move a station (official node 36;
 // the Move Station dialog is in node 0).
-import { api, confirmDialog, dialog, failure, h, icon, loadingBar, openableFleets, refresh, show } from '../lib.js';
+import { api, appSettings, confirmDialog, dialog, failure, h, icon, loadingBar, openableFleets, refresh, show } from '../lib.js';
 
 export default function stationAdminSettings({ fleetId, stationId }) {
   // After either change the station is gone from this fleet: go back to the table, with the fleet fetched anew.
@@ -53,6 +53,12 @@ export default function stationAdminSettings({ fleetId, stationId }) {
       h('footer', {}, h('button', { class: 'btn filled-surface', type: 'button', text: 'Cancel', onclick: close }), go));
   });
 
+  // Everything here is one of the additional options; the tab is hidden while they are off,
+  // and this covers a direct link to it.
+  if (!appSettings.additionalOptions) {
+    return show(h('h1', { class: 'h1 st-center', text: 'Station Admin Settings' }),
+      h('p', { class: 'status st-center', text: 'Moving and deleting stations are additional options. Turn them on in Settings.' }));
+  }
   show(
     h('h1', { class: 'h1 st-center', text: 'Station Admin Settings' }),
     h('div', { class: 'st-actions' },

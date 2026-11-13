@@ -155,6 +155,7 @@ async function start() {
 $('filter').addEventListener('input', renderList);
 $('call').addEventListener('submit', send);
 $('keys').addEventListener('click', () => invoke('credentials_manage').catch(report));
+$('settings').addEventListener('click', () => invoke('settings_open').catch(report));
 $('pack').addEventListener('change', (e) => invoke('settings_update', { patch: { uiPack: e.target.value } }).catch(report));
 window.addEventListener('focus', () => loadCredentials().catch(report));
 start().catch(report);

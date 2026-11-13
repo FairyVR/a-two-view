@@ -8,9 +8,9 @@ export default async function moderation(context) {
   const section = rest[0];
   // Bans and Reports each need their own read; a tab the key is refused is hidden.
   const drawTabs = (bansOk, reportsOk) => subtabs(h('span', { class: 'tab eyebrow', text: 'Moderation' }),
-    (bansOk || section === 'bans') && tab(`${base}/moderation/bans`, section === 'bans', icon('gavel'), 'Bans'),
-    (reportsOk || section === 'reports') && tab(`${base}/moderation/reports`, section === 'reports', icon('account-alert'), 'Reports'));
-  drawTabs(true, true); // every tab shows until its read is refused
+    bansOk && tab(`${base}/moderation/bans`, section === 'bans', icon('gavel'), 'Bans'),
+    reportsOk && tab(`${base}/moderation/reports`, section === 'reports', icon('account-alert'), 'Reports'));
+  drawTabs(false, false); // tabs appear once their reads have answered, so none flashes up
   const reads = Promise.all([canRead('moderation.bans', { fleetId }), canRead('reports.list', { fleetId, limit: 1 })]);
   reads.then(([bansOk, reportsOk]) => { if (fresh()) drawTabs(bansOk, reportsOk); });
   if (rest.length > 1) return show(failure('There is no such moderation page.'));

@@ -26,3 +26,6 @@ p.st-center { margin: 0; }
 .i-rename { --i: url(icons/rename.svg); }
 .i-trash { --i: url(icons/trash.svg); }
 .i-content-copy { --i: url(icons/content-copy.svg); }
+.st-filters { align-items: center; }
+.st-filter-search { width: 20rem; max-width: 100%; }
+.st-filter-other { width: 12rem; }

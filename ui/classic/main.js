@@ -1,7 +1,8 @@
 // Classic: mirrors the official A2 station dashboard. This file is the router and start-up;
 // each page is a file in pages/. Layout notes and what each official page does are in
 // vault/Design/Dashboard Reference.md.
-import { $, api, failure, fleetRefused, forgetAccess, h, icon, invoke, loadingBar, manageKeys, openDashboard, prefs, show, subtabs, tab } from './lib.js';
+import { $, api, appSettings, failure, fleetRefused, forgetAccess, h, icon, invoke, loadingBar, manageKeys, prefs, show, subtabs, tab }
+  from './lib.js';
 import home, { resetHome } from './pages/home.js';
 import overview from './pages/overview.js';
 import stations from './pages/stations.js';
@@ -36,13 +37,13 @@ let keySignature = '';
 let fleet = null; // { id, data } for the fleet being viewed
 let renderId = 0;
 
-// `hidden` is the set from fleetRefused: every tab shows until its read is refused.
+// `hidden` is the set from fleetRefused, or null until the answers are in. Until then no tab
+// shows, so tabs the key cannot use never flash up; once answered, only allowed tabs show.
 function renderTabs(base, current, name, hidden) {
   $('tabs').replaceChildren(
     h('a', { class: 'tab', href: '#/', 'aria-label': 'All fleets', title: 'All fleets' }, icon('home')),
     tab(base, !current, h('span', { class: 'eyebrow', text: 'Fleet' }), h('span', { class: 'gradient', text: name ?? '…' })),
-    // The open tab stays, so a link straight to a page this key cannot read still shows where it is.
-    ...FLEET_TABS.filter(([slug]) => slug === current || !hidden?.has(slug))
+    ...FLEET_TABS.filter(([slug]) => hidden && !hidden.has(slug))
       .map(([slug, label, glyph]) => tab(`${base}/${slug}`, current === slug, icon(glyph), label)),
   );
   $('tabs').hidden = false;
@@ -94,7 +95,7 @@ function route() {
   }
   if (section === 'fleets' && id) return fleetView(id, current, rest.filter(Boolean), fresh);
   $('tabs').hidden = true;
-  return home({ keys, fresh });
+  return home({ fresh });
 }
 
 function option(value, label, selected) {
@@ -122,15 +123,14 @@ function refresh() {
 }
 
 async function start() {
-  const [packs, settings] = await Promise.all([invoke('ui_packs_list'), invoke('settings_get'), loadKeys()]);
-  $('pack').replaceChildren(...packs.map((pack) => option(pack.id, pack.name, pack.id === settings.uiPack)));
+  const [settings] = await Promise.all([invoke('settings_get'), loadKeys()]);
+  appSettings.additionalOptions = !!settings.additionalOptions;
   route();
 }
 
-$('dashboard').addEventListener('click', openDashboard);
-$('keys').addEventListener('click', manageKeys);
-$('pack').addEventListener('change', (event) =>
-  invoke('settings_update', { patch: { uiPack: event.target.value } }).catch((err) => show(failure(err))));
+// The official dashboard, API keys, the UI switch and the additional options live in the
+// app's own settings window, outside any UI pack.
+$('settings').addEventListener('click', () => invoke('settings_open').catch((err) => show(failure(err))));
 $('credential').addEventListener('change', (event) => {
   prefs.set('credential', event.target.value);
   resetHome();

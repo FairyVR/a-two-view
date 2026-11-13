@@ -1,6 +1,6 @@
 // "/fleets/:id/stations" : the stations table (official node 34), and the router for one
 // station's pages, "…/stations/:stationId/<section>", under the station tab strip (node 5).
-import { ago, api, canRead, failure, h, icon, list, loadingBar, prefs, refreshButton, show, statusChip, subtabs, tab, toggle }
+import { ago, api, appSettings, canRead, failure, fleetRefused, h, icon, list, loadingBar, prefs, refreshButton, show, statusChip, subtabs, tab, toggle }
   from '../lib.js';
 import overview from './station-overview.js';
 import customization from './station-customization.js';
@@ -17,16 +17,19 @@ const SECTIONS = [
   ['admin-settings', 'Admin Settings', 'security', adminSettings],
 ];
 
-// The station tabs to hide: those whose read was refused. Admin Settings always shows: it
-// holds only writes (move, delete), which no read can vouch for.
-async function stationRefused(stationId) {
-  const [config, events] = await Promise.all([
+// The station tabs to hide: those whose read was refused. Admin Settings holds only the move
+// and delete actions, so it shows only with the additional options on, and only when the
+// fleet's Admin Settings shows.
+async function stationRefused(fleetId, stationId) {
+  const [config, events, fleetHidden] = await Promise.all([
     canRead('station.config.get', { stationId }),
     canRead('events.station', { stationId, page_size: 1 }),
+    fleetRefused(fleetId),
   ]);
   const hidden = new Set();
   if (!config) hidden.add('customization');
   if (!events) hidden.add('match-history').add('server-events');
+  if (!appSettings.additionalOptions || fleetHidden.has('admin-settings')) hidden.add('admin-settings');
   return hidden;
 }
 
@@ -42,10 +45,10 @@ async function station({ fleetId, fleet, base, rest, fresh }) {
   const drawTabs = (hidden) => subtabs(
     tab(stationBase, !section, h('span', { class: 'eyebrow', text: 'Station' }),
       h('span', { class: 'gradient', text: data.station_name ?? stationId })),
-    ...SECTIONS.filter(([slug]) => slug === section || !hidden?.has(slug))
+    ...SECTIONS.filter(([slug]) => hidden && !hidden.has(slug))
       .map(([slug, label, glyph]) => tab(`${stationBase}/${slug}`, section === slug, icon(glyph), label)));
   drawTabs(null);
-  stationRefused(stationId).then((hidden) => { if (fresh()) drawTabs(hidden); });
+  stationRefused(fleetId, stationId).then((hidden) => { if (fresh()) drawTabs(hidden); });
   const page = section ? SECTIONS.find(([slug]) => slug === section)?.[3] : overview;
   if (!page) return show(failure('There is no such station page.'));
   return page({ fleetId, fleet, stationId, station: data, base: stationBase, rest: tail, fresh });
