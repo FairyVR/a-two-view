@@ -1,7 +1,7 @@
 // Classic: mirrors the official A2 station dashboard. This file is the router and start-up;
 // each page is a file in pages/. Layout notes and what each official page does are in
 // vault/Design/Dashboard Reference.md.
-import { $, api, appSettings, failure, fleetRefused, forgetAccess, h, icon, invoke, loadingBar, manageKeys, prefs, show, subtabs, tab }
+import { $, api, appSettings, failure, fleetRefused, forgetAnswers, loadMethods, h, icon, invoke, loadingBar, manageKeys, prefs, show, subtabs, tab }
   from './lib.js';
 import home, { resetHome } from './pages/home.js';
 import overview from './pages/overview.js';
@@ -119,12 +119,12 @@ async function loadKeys() {
 
 function refresh() {
   fleet = null;
-  forgetAccess();
+  forgetAnswers();
   route();
 }
 
 async function start() {
-  const [settings] = await Promise.all([invoke('settings_get'), loadKeys()]);
+  const [settings] = await Promise.all([invoke('settings_get'), loadKeys(), loadMethods()]);
   appSettings.additionalOptions = !!settings.additionalOptions;
   route();
 }

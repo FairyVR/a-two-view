@@ -56,3 +56,9 @@ Never commit an API key.
 ## License
 
 MIT
+
+## Your data
+
+Keys stay in your system keyring, settings stay on your computer, and your key is only
+ever sent to Orion Drift's API. Details: [PRIVACY.md](PRIVACY.md), also shown in the app
+under Settings > Your data.

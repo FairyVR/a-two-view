@@ -19,7 +19,7 @@
 //
 // The node holds its own Save button and status line. The write rules (flat map, string values,
 // changed keys only) live in config-diff.js.
-import { api, failure, h, icon, list, loadingBar } from '../lib.js';
+import { api, confirmDialog, failure, h, icon, list, loadingBar } from '../lib.js';
 import { configDiff, flatten, parseConfig, toText } from './config-diff.js';
 
 // The latest netvars server event of a station, or of the whole fleet, parsed.
@@ -122,6 +122,9 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
   let rawValid = true; // false while the raw JSON box holds text that is not a key map
   let picked = '';
   let copied = null;
+  let modeQuery = ''; // gamemode search
+  let paramQuery = ''; // parameter search in the picked gamemode
+  let onlyChanged = false;
   const open = new Set();
   const status = h('div', { role: 'status' });
   const json = h('pre');
@@ -214,14 +217,24 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
       Object.hasOwn(config, key) && h('span', { class: 'grow' }),
       Object.hasOwn(config, key) && removeButton(label, () => drop(key)))));
 
+  // Every gamemode override key in the draft, loaded gamemode or not.
+  const overrideKeys = () => Object.keys(config).filter((key) => /^loadedgamemodes\.[^.]+\.modulestate\.dashboardconfigoverrides\./i.test(key));
+  const changedIn = (mode) => gamemodes[mode].filter((entry) => Object.hasOwn(config, entry.key)).length;
+
   function gamemodeTable(mode) {
     const entries = gamemodes[mode];
-    const rows = entries.map((entry) => {
-      const x = removeButton(entry.name, () => drop(entry.key));
-      x.hidden = !Object.hasOwn(config, entry.key);
-      const value = Object.hasOwn(config, entry.key) ? config[entry.key] : entry.def;
-      return h('tr', {}, h('td', { text: entry.name }), h('td', { text: toText(entry.def) }),
-        h('td', {}, valueInput(entry.name, typeof entry.def, value, (v) => { set(entry.key, v); x.hidden = false; })), h('td', {}, x));
+    const query = paramQuery.trim().toLowerCase();
+    const shown = entries.filter((entry) => (!onlyChanged || Object.hasOwn(config, entry.key))
+      && (!query || entry.name.toLowerCase().includes(query)));
+    const rows = shown.map((entry) => {
+      const overridden = Object.hasOwn(config, entry.key);
+      const value = overridden ? config[entry.key] : entry.def;
+      return h('tr', { class: overridden ? 'config-overridden' : null },
+        h('td', {}, h('span', { class: 'config-param', text: entry.name }), overridden && h('span', { class: 'chip ok config-pill', text: 'changed' })),
+        h('td', { text: toText(entry.def) }),
+        h('td', {}, valueInput(entry.name, typeof entry.def, value, (v) => set(entry.key, v, !overridden))),
+        h('td', {}, overridden && h('button', { class: 'btn btn-sm ghost-secondary', type: 'button', text: 'Reset',
+          'aria-label': `Reset ${entry.name} to its default`, onclick: () => drop(entry.key) })));
     });
     const reset = () => { for (const entry of entries) delete config[entry.key]; changed(); draw(); };
     // As in the official editor, a copy pastes only into a gamemode with as many values.
@@ -232,37 +245,68 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
     };
     const paste = () => { for (const [name, value] of copied.values) config[`${GAMEMODE(mode)}.${name}`] = value; changed(); draw(); };
     const pasteOk = copied?.size === entries.length;
-    return h('div', { class: 'grow config-gamemode' },
-      h('div', { class: 'config-buttons' },
-        entries.some((entry) => Object.hasOwn(config, entry.key))
-          && h('button', { class: 'btn ghost-secondary', type: 'button', text: 'Reset to Default', onclick: reset }),
-        copied && h('button', {
-          class: `btn ${pasteOk ? 'filled-success' : 'filled-surface'}`, type: 'button', text: pasteOk ? 'Paste Config' : 'Invalid Target',
-          disabled: !pasteOk, onclick: paste,
-        }),
-        h('button', { class: 'btn ghost-primary', type: 'button', text: 'Copy Config', onclick: copy })),
-      h('h5', { class: 'h5 config-strong' }, 'Available config values for ', h('span', { class: 'config-accent', text: mode })),
-      h('div', { class: 'config-table' }, h('table', { class: 'table' },
-        h('thead', {}, h('tr', {}, ['Key', 'Default', 'Override Value', ''].map((label) => h('th', { text: label })))),
-        h('tbody', {}, rows))));
+    const count = changedIn(mode);
+    const search = h('input', { class: 'input config-search', type: 'search', placeholder: 'Search parameters',
+      'aria-label': `Search ${mode} parameters`, 'data-focus': 'param-search', value: paramQuery,
+      oninput: (event) => { paramQuery = event.target.value; draw(); } });
+    return h('div', { class: 'card config-gamemode' },
+      h('div', { class: 'config-gamemode-head' },
+        h('div', {}, h('div', { class: 'h4 config-accent', text: mode }),
+          h('div', { class: 'config-small', text: `${entries.length} parameters · ${count} changed` })),
+        h('div', { class: 'config-buttons' },
+          count > 0 && h('button', { class: 'btn ghost-secondary', type: 'button', text: 'Reset this gamemode', onclick: reset }),
+          h('button', { class: 'btn ghost-primary', type: 'button', text: 'Copy Config', onclick: copy }),
+          copied && h('button', {
+            class: `btn ${pasteOk ? 'filled-success' : 'filled-surface'}`, type: 'button', text: pasteOk ? 'Paste Config' : 'Invalid Target',
+            disabled: !pasteOk, onclick: paste,
+          }))),
+      h('div', { class: 'config-row' }, search,
+        switchInput('Only changed', onlyChanged, (on) => { onlyChanged = on; draw(); }, 'only-changed')),
+      shown.length
+        ? h('div', { class: 'config-table' }, h('table', { class: 'table' },
+          h('thead', {}, h('tr', {}, ['Parameter', 'Default', 'Value', ''].map((label) => h('th', { text: label })))),
+          h('tbody', {}, rows)))
+        : note(onlyChanged ? 'Nothing changed in this gamemode yet.' : 'No parameter matches.'));
   }
 
-  const overrides = () => section('gamemode-overrides', 'plus', 'Gamemode Configuration Overrides',
-    note('Change gamemode parameters'),
-    Object.keys(gamemodes).length
-      ? h('div', { class: 'config-gamemodes' },
-        h('div', { class: 'grow' }, h('h5', { class: 'h5 config-strong', text: 'Available gamemodes' }),
-          h('div', { class: 'card config-gamemode-list', role: 'radiogroup', 'aria-label': 'Gamemode' }, Object.keys(gamemodes).map((mode) => {
-            const changedCount = Object.keys(config).filter((key) => key.toLowerCase().startsWith(GAMEMODE(mode))).length;
-            const radio = h('input', { type: 'radio', name: 'config-gamemode', value: mode, 'data-focus': `mode:${mode}` });
-            radio.checked = picked === mode;
-            radio.addEventListener('change', () => { picked = mode; draw(); });
-            return h('label', { class: 'config-mode' }, radio, h('span', {}, h('span', { class: 'config-accent', text: mode }), ' ',
-              `( ${gamemodes[mode].length} available`,
-              changedCount ? h('span', { class: 'config-changed', text: `, ${changedCount} overwritten` }) : '', ' )'));
-          }))),
-        gamemodes[picked] && gamemodeTable(picked))
-      : note('No gamemodes were found: they come from the latest netvars server event, and there is none to read here.'));
+  function overrides() {
+    const all = overrideKeys();
+    const known = new Set(Object.values(gamemodes).flat().map((entry) => entry.key.toLowerCase()));
+    const stray = all.filter((key) => !known.has(key.toLowerCase()));
+    const resetAll = () => confirmDialog('Reset all gamemode overrides',
+      `This removes ${all.length === 1 ? 'the one gamemode override' : `all ${all.length} gamemode overrides`} from this config, `
+        + 'so every gamemode goes back to its defaults. '
+        + 'Nothing is sent until you press Save.',
+      async () => { for (const key of all) delete config[key]; changed(); draw(); }, { label: 'Reset all' });
+    const query = modeQuery.trim().toLowerCase();
+    const modes = Object.keys(gamemodes).sort().filter((mode) => !query || mode.toLowerCase().includes(query));
+    if (picked && !gamemodes[picked]) picked = '';
+    return section('gamemode-overrides', 'plus', 'Gamemode Configuration Overrides',
+      h('div', { class: 'config-gamemode-bar' },
+        note(all.length ? `Change gamemode parameters. ${all.length} override${all.length === 1 ? '' : 's'} set.` : 'Change gamemode parameters.'),
+        all.length > 0 && h('button', { class: 'btn ghost-error', type: 'button', text: 'Reset all gamemode overrides', onclick: resetAll })),
+      Object.keys(gamemodes).length
+        ? [h('input', { class: 'input config-search', type: 'search', placeholder: 'Search gamemodes', 'aria-label': 'Search gamemodes',
+            'data-focus': 'mode-search', value: modeQuery, oninput: (event) => { modeQuery = event.target.value; draw(); } }),
+          h('div', { class: 'config-mode-grid', role: 'list' }, modes.map((mode) => {
+            const count = changedIn(mode);
+            return h('button', { type: 'button', role: 'listitem', class: `config-mode-card${picked === mode ? ' picked' : ''}`,
+              'aria-pressed': String(picked === mode), 'data-focus': `mode:${mode}`,
+              onclick: () => { picked = picked === mode ? '' : mode; paramQuery = ''; draw(); } },
+            h('span', { class: 'config-mode-name', text: mode }),
+            h('span', { class: 'config-small', text: `${gamemodes[mode].length} parameters` }),
+            count > 0 && h('span', { class: 'chip ok config-pill', text: `${count} changed` }));
+          })),
+          !modes.length && note('No gamemode matches.'),
+          gamemodes[picked] && gamemodeTable(picked)]
+        : note('No gamemodes were found: they come from the latest netvars server event, and there is none to read here.'),
+      // Overrides for gamemodes the server has not reported, so they can still be seen and removed.
+      stray.length > 0 && h('div', { class: 'config-stack' },
+        h('div', { class: 'h4', text: 'Other overrides' }),
+        note('Overrides for gamemodes not in the latest netvars event.'),
+        ...stray.map((key) => h('div', { class: 'config-row' }, h('code', { text: key }), h('span', { text: toText(config[key]) }),
+          h('span', { class: 'grow' }), removeButton(key, () => drop(key))))));
+  }
 
   function netvarSection() {
     const search = h('input', { class: 'input', type: 'search', placeholder: 'Search...', list: 'config-netvars', 'aria-label': 'Add NetVar' });

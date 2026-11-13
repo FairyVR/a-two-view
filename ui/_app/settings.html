@@ -34,6 +34,46 @@
         delete a fleet, and restart a station. They stay hidden while this is off.</p>
     </section>
 
+    <section class="panel" id="data">
+      <h2>Your data</h2>
+      <p><strong>Everything A-Two-View keeps stays on this computer.</strong> There is no A-Two-View
+        server, no account, no analytics and no tracking. Nothing you do here is visible to other
+        people through this app.</p>
+
+      <h3>Kept on this computer</h3>
+      <ul class="facts">
+        <li><strong>Your API keys</strong>: in your system's keyring (service "a2view"), the same place your
+          computer keeps saved passwords. The interface never sees them; only the app reads them, to sign
+          requests to Orion Drift. <span id="keys-count"></span></li>
+        <li><strong>Key names and these settings</strong>: <code id="config-dir"></code> <span id="config-files"></span></li>
+        <li><strong>Web data</strong>: <code id="web-dir"></code> <span id="web-size"></span>. Your interface
+          preferences (switches, chosen key), which sections each key could open (kept an hour, so the app
+          starts faster), and the official dashboard window's sign-in and cached pages.</li>
+        <li><strong>Only while the app is open</strong>: fleet logos and recent API answers (reused for a
+          minute, so pages open faster). They are never written to disk.</li>
+      </ul>
+
+      <h3>Sent over the internet</h3>
+      <ul class="facts">
+        <li><strong>api.oriondrift.net</strong> (Orion Drift's API): every request, signed with your key. This is
+          the only place your key is ever sent.</li>
+        <li><strong>Fleet logo addresses</strong>: when a fleet has a logo, the app downloads that image from the
+          address its fleet set. No key and no data of yours go with it.</li>
+        <li><strong>dashboard.oriondrift.net</strong>: only when you open the official dashboard window, which
+          works like a normal browser tab.</li>
+      </ul>
+
+      <h3>Worth knowing</h3>
+      <ul class="facts">
+        <li>What you save to a fleet (its config, roles, bans, events) is saved on Orion Drift's servers, like it
+          is from the official dashboard. Orion Drift lets any API key read public fleets' configs.</li>
+        <li>Removing a key in API keys deletes it from the keyring.</li>
+      </ul>
+      <div class="row">
+        <button id="forget" type="button">Forget saved preferences</button>
+      </div>
+    </section>
+
     <p id="status" role="status"></p>
     <script src="settings.js"></script>
   </body>

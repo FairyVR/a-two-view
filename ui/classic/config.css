@@ -23,14 +23,7 @@
 .config-swatch { width: 3.5rem; height: 2.6rem; padding: .25rem; }
 .config-number { width: 8rem; }
 .config-raw { min-height: 24rem; font-family: ui-monospace, "DejaVu Sans Mono", monospace; }
-.config-gamemodes { display: flex; flex-wrap: wrap; gap: 1rem; }
-.config-gamemodes > * { min-width: 16rem; }
-.config-gamemode-list { max-height: 50rem; overflow: auto; gap: .25rem; }
-.config-mode { display: flex; align-items: center; gap: .75rem; padding: .5rem 1rem; border-radius: var(--rounded); cursor: pointer; }
-.config-mode:has(input:checked) { background: rgb(var(--primary-500) / .25); }
-.config-mode span { font-size: .875rem; }
 .config-accent { color: rgb(var(--primary-500)); }
-.config-changed { color: rgb(221 214 254); }
 .config-strong { margin: .5rem 0; font-weight: 700; }
 .config-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .config-table { overflow-x: auto; }
@@ -42,3 +35,17 @@
 .config-row > .config-number { flex: none; width: 8rem; min-width: 0; }
 .config-merged { display: grid; gap: .5rem; }
 .config-merged p { margin: 0; }
+/* Gamemode overrides */
+.config-gamemode-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.config-search { max-width: 22rem; }
+.config-mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .5rem; }
+.config-mode-card { display: grid; gap: .25rem; justify-items: start; text-align: left; padding: .75rem 1rem; font: inherit; color: #fff;
+  background: rgb(var(--surface-700)); border: 1px solid rgb(var(--surface-500)); border-radius: var(--rounded); cursor: pointer; }
+.config-mode-card:hover { border-color: rgb(var(--surface-400)); }
+.config-mode-card.picked { border-color: rgb(var(--primary-500)); background: rgb(var(--primary-500) / .15); }
+.config-mode-name { font-weight: 700; color: rgb(var(--primary-400)); overflow-wrap: anywhere; }
+.config-gamemode { gap: .75rem; }
+.config-gamemode-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.config-overridden { background: rgb(var(--primary-500) / .08) !important; }
+.config-param { margin-right: .5rem; }
+.config-pill { padding: .125rem .5rem; font-size: .7rem; }

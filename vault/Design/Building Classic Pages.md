@@ -38,7 +38,9 @@ EVERY dialog; `chunks/` holds shared components).
    behaviour, as far as the API allows. Where the API cannot do something, leave it out and
    say so in your notes. Do not invent features the official page lacks.
 2. **Never hardcode an API path.** Call `api('<endpoint id>', params, body)` with ids from
-   `crates/core/endpoints.json`. Params are one flat object of path + query values using
+   `crates/core/endpoints.json`. `api()` reuses a read's answer for a minute (memory only) and
+   forgets all answers after any write, on Refresh and on a key change; call `refresh()` when a
+   page needs the server's latest. Params are one flat object of path + query values using
    the registry's names (e.g. `{ fleetId, page: 2 }`). If a route or param you need is not
    in the registry, do not edit `endpoints.json` while other agents are working: leave the
    feature out and report the gap with the evidence.
