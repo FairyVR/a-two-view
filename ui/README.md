@@ -7,6 +7,10 @@ user can switch between them. Packs are how very different interfaces live side 
 ui/
   classic/     default pack; mirrors the official A2 dashboard
   explorer/    browse and call every API endpoint by hand
+  wallboard/   big-screen live view, read-only, refreshes itself
+  terminal/    keyboard-first command console
+  columns/     Finder-style drill-down browser
+  pocket/      phone-style cards with a bottom tab bar
   _app/        app-owned pages (the API key window). Not a pack.
 ```
 

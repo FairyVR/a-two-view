@@ -8,7 +8,7 @@ more customizability.
 
 - **Product**: [[Goals]] · [[Feature Parity]]
 - **API**: [[API Discovery]] · [[Endpoints]] (generated)
-- **Design**: [[Dashboard Reference]] · [[Theme Tokens]]
+- **Design**: [[Dashboard Reference]] · [[Theme Tokens]] · [[UI Packs]]
 - **Decisions**: [[ADR-001 UI stack]]
 - **Dev Log**: daily notes (the calendar icon, or `Ctrl+P` → "Open today's daily note")
 

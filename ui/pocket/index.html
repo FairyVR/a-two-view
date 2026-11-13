@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A-Two-View: Pocket</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="phone">
+      <header>
+        <button id="back" class="icon" type="button" aria-label="Back" hidden>‹</button>
+        <h1 id="title">Fleets</h1>
+        <button id="settings" class="icon" type="button" aria-label="Settings">⚙</button>
+      </header>
+      <main id="view"></main>
+      <nav id="tabbar" aria-label="Sections">
+        <button type="button" data-tab="fleets"><span aria-hidden="true">◎</span>Fleets</button>
+        <button type="button" data-tab="live"><span aria-hidden="true">●</span>Live</button>
+        <button type="button" data-tab="people"><span aria-hidden="true">☺</span>People</button>
+        <button type="button" data-tab="reports"><span aria-hidden="true">⚑</span>Reports</button>
+      </nav>
+    </div>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
