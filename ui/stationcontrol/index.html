@@ -3,19 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>A-Two-View: Columns</title>
+    <title>A-Two-View: Station Control</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="control.css" />
   </head>
   <body>
     <header>
-      <strong>A-Two-View</strong>
-      <span id="path" class="path" aria-live="polite"></span>
+      <strong class="brand">Station Control</strong>
+      <select id="fleet" aria-label="Fleet"></select>
       <span class="grow"></span>
       <select id="credential" aria-label="API key" hidden></select>
-      <button id="refresh" type="button">Refresh</button>
+      <button id="reload" type="button">Reload</button>
       <button id="settings" type="button">Settings</button>
     </header>
-    <main id="columns"></main>
+    <div class="body">
+      <aside>
+        <ul id="queue" aria-label="Fleet and stations"></ul>
+      </aside>
+      <main id="case" aria-live="polite"></main>
+    </div>
     <script type="module" src="main.js"></script>
   </body>
 </html>

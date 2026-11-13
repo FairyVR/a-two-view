@@ -19,8 +19,9 @@ It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
 - Targets Windows, macOS and Linux. Building the shell on Linux needs
   `libwebkit2gtk-4.1-dev`. Only Linux has been built and run so far.
 
-Status: the shell (`crates/app`) and the packs work: `classic`, `explorer`, and the newer
-`wallboard`, `terminal`, `columns`, `pocket` (catalogue and backlog: `vault/Design/UI Packs.md`). `classic`
+Status: the shell (`crates/app`) and the packs work: `classic`, `explorer`, and the task packs
+`modbench`, `roster`, `stationcontrol`, `pocket`, plus the `wallboard` display (catalogue and
+backlog: `vault/Design/UI Packs.md`). `classic`
 has every fleet and station page of the official dashboard (list in
 `vault/Design/Dashboard Reference.md`); only the account and global admin pages are not
 built. None of it has been tried with a real API key yet.
@@ -45,6 +46,10 @@ built. None of it has been tried with a real API key yet.
   may be hidden only after a read for it answered 401 `Invalid Permissions` (`canRead` in
   `ui/classic/lib.js`). The one exception, at the owner's request: Admin Settings shows only
   when every fleet read is allowed. Other writes are always offered and the server answers.
+- **New packs must be functional** (owner, 2026-11-12): built around a job and able to do it
+  end to end with real writes (ban, roles, config, events). A read-only viewer or a new way to
+  browse data ("a harder way to access the tools") is not what is wanted. Copy classic's write
+  calls exactly; they mirror the official dashboard.
 - **Additional options** (app setting, off by default, only the app-owned settings window can
   turn it on): delete fleet, move or delete station, and restart are hidden while it is off.
 - **The pack contract is `ui/README.md`.** A pack may call only what

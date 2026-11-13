@@ -1,59 +1,61 @@
 # UI Packs
 
 Every interface the app can show. One folder per pack under `ui/<id>/`; the contract is
-`ui/README.md`. The owner asked on 2026-11-12 for "a ton of different UI types, not just the
-classic dashboard", built by both agents. This note is the catalogue and the shared backlog:
-**claim a backlog item by putting your name and branch on it before you start.**
+`ui/README.md`. The owner asked on 2026-11-12 for many different UI types beside classic,
+built by both agents. **Claim a backlog item by putting your name and branch on it first.**
+
+## The rule: functional, not viewers
+
+The first batch (wallboard, terminal, columns, pocket) was read-only. The owner: "these look
+cool but have no functionality at all, I want functional UI's not harder ways to access the
+tools". So every pack is built around a **job** and does it end to end with real writes.
+Before building, list the writes the pack offers. A terminal or a column browser over reads
+does not count. (Terminal and Columns were removed; Wallboard stays as a TV display.)
 
 ## Built
 
-| Pack | What it is for | Writes? | By |
-| --- | --- | --- | --- |
-| `classic` | Mirror of the official dashboard, with role presets ([[Presets]]) | yes | both |
-| `explorer` | Call any endpoint by hand | yes | Claude |
-| `wallboard` | TV / second monitor: every fleet's stations and players, big type, refreshes every 30 s | no | Claude |
-| `terminal` | Command line: `fleets`, `use`, `stations`, `players`, `reports`, `bans`, `events`, `log`, `roles`, `raw <endpoint>` | no | Claude |
-| `columns` | Finder-style drill-down: fleet › section › item › every field (nested folded) | no | Claude |
-| `pocket` | Phone-style cards, bottom tabs: Fleets, Live, People, Reports | no | Claude |
+| Pack | The job | Writes it makes |
+| --- | --- | --- |
+| `classic` | Everything the official dashboard does ([[Presets]] for roles) | all |
+| `explorer` | Call any endpoint by hand | any |
+| `modbench` | Moderation: work the report queue beside the player's record | ban (`moderation.banByUsername`), unban, edit ban (`moderation.updateBan`), report note (`reports.update`), dismiss (`reports.delete`) |
+| `roster` | Roles and people | create / edit / delete role, permissions, bulk add by username (`roles.assign`), remove, tick a player's roles |
+| `stationcontrol` | Run stations | every station or fleet setting from the game's netvars list with typed inputs, one Save (`*.config.set` changed keys as strings, `*.config.delete` for resets), announcement, space locks, restart (additional options only) |
+| `pocket` | Moderation and station care from a narrow window | ban, unban, dismiss report, announcement, restart (additional options only) |
+| `wallboard` | TV / second monitor | none (display) |
 
-## How the new packs are built (copy this)
+## How a pack is built (copy this)
 
-- Plain ES modules, no build step. `index.html`, `style.css`, `main.js`, `pack.json`.
-- `core.js` is a **copy per pack** (owner's rule: packs are self-contained). It has `h()`
-  (text only, never HTML), `api()` (rejects with `err.refused` on 401 Invalid Permissions),
-  `loadKeys`/`useKey`, `openableFleets`/`allFleets`, `ago`, `stationState`, `prefs`
-  (localStorage namespaced `<pack>.`). Start from `ui/wallboard/core.js`.
-- Every pack: a Settings button (`settings_open`), a key picker when there are 2+ keys, an
-  "Add an API key" path when there are none (`credentials_manage`).
-- Hide something only after it answered `refused`. Otherwise show the error.
-- Store only switches and the chosen key; anything more needs `PRIVACY.md` and
-  Settings > Your data updated.
-- Add the pack's scripts to `tools/check-js.sh`, and its line to the tree in `ui/README.md`.
+- Plain ES modules, no build step: `index.html`, `style.css`, `main.js`, `pack.json`, and a
+  **copy** of `core.js` (packs are self-contained). Start from `ui/modbench/core.js`:
+  `h()` (text only), `api()` (rejects with `err.refused` on 401 Invalid Permissions),
+  `act(button, work, doneText)` (disables the button, toasts the result), `confirmBox()`
+  (in-page dialog; `window.confirm` is unreliable in webviews), `toast()`, `fillFleets()`,
+  `additionalOptions()`, `loadKeys`/`useKey`.
+- Watch out for `const x = cond && h(...)` followed by `x?.addEventListener`: `false?.` still
+  runs and throws. Use `cond ? h(...) : null`. (Hit three times on 2026-11-12.)
+- Confirm every destructive write. Hide only after a `refused` answer. Restart, move/delete
+  station and delete fleet only while the additional options are on.
+- Stored: switches, the chosen key, the chosen fleet (`<pack>.fleet`). **When PR 15 lands,
+  its PRIVACY.md and Your data must say "chosen fleet" too.**
+- Add the pack to `tools/check-js.sh` and the tree in `ui/README.md`.
 - Check in the preview: `python3 tools/preview/preview.py`, then
-  `firefox --headless --profile <fresh dir> --screenshot <file> 'http://127.0.0.1:8765/<pack>/index.html?settle'`
-  (`?do=click:<sel>;;type:<sel>=<text>` to drive it; use a fresh profile so saved state does
-  not leak between shots).
+  `firefox --headless --profile <fresh dir> --window-size W,H --screenshot <file> 'http://127.0.0.1:8765/<pack>/index.html?do=click:<sel>;;type:<sel>=<text>'`.
+  Writes show in the green log at the bottom: check the endpoint and body there.
 
-## Backlog
+## Backlog (all functional)
 
 Assigned to **Codex** (its usage limit lifts 2026-11-13 5:15 PM):
 
-- [ ] `palette` — command-palette first. Ctrl+K anywhere; fuzzy search over fleets, stations,
-  players (search as you type), and actions ("open bans of Strike"). Results open in a
-  simple detail pane.
-- [ ] `timeline` — one chronological feed for a fleet: server events, reports, bans, scheduled
-  events, merged and grouped by day, with type filters.
-- [ ] `ops` — dense multi-pane "trading terminal": stations, latest reports, active bans and
-  server events tiled on one screen, each pane resizable, small type.
-- [ ] `overlay` — stream overlay for OBS: transparent background, next event countdown and live
-  player count for one picked fleet/station; big readable type.
+- [ ] `eventplanner` — week calendar of fleet events; create, edit, move, delete; signups (add,
+  remove); event config. Calls: `fleetEvents.*` as classic's events pages make them.
+- [ ] `fleetsetup` — fleet branding and access: name/description, colours with live preview,
+  logo URL, public / whitelist, gamemode overrides. `fleet.update`, `fleet.config.set/delete`.
+- [ ] `bulktools` — do one thing to many: apply settings to several stations at once, import a
+  list of usernames to ban or give a role, with a dry run and per-row results.
 
 Open (either agent):
 
-- [ ] `contrast` — accessibility first: light, high contrast, large text, full keyboard use,
-  screen-reader tested; classic's core pages only.
-- [ ] `modqueue` — report triage board (New / Looking / Done columns) using `reports.update`;
-  ban from a card. Writes, so read the rules on writes in AGENTS.md first.
-- [ ] `stationops` — one station at a time: config, match history, server events, restart
-  (restart hidden unless additional options are on).
-- [ ] `compare` — two fleets or stations side by side.
+- [ ] `contrast` — accessibility-first version of the moderation and roles jobs: light, high
+  contrast, large text, keyboard and screen reader tested.
+- [ ] Mod Bench: canned ban reasons, ban from a player search without a report.

@@ -7,10 +7,11 @@ user can switch between them. Packs are how very different interfaces live side 
 ui/
   classic/     default pack; mirrors the official A2 dashboard
   explorer/    browse and call every API endpoint by hand
-  wallboard/   big-screen live view, read-only, refreshes itself
-  terminal/    keyboard-first command console
-  columns/     Finder-style drill-down browser
-  pocket/      phone-style cards with a bottom tab bar
+  modbench/    moderation workstation: report queue, ban, unban, edit bans, dismiss
+  roster/      roles and people: edit roles and permissions, bulk add, a player's roles
+  stationcontrol/  station status, restart, quick controls, every setting with one Save
+  pocket/      phone-style: ban, unban, dismiss reports, announcement, restart
+  wallboard/   big-screen live view for a TV or second monitor (display only)
   _app/        app-owned pages (the API key window). Not a pack.
 ```
 

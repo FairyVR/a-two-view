@@ -1,0 +1,5 @@
+{
+  "name": "Mod Bench",
+  "description": "Moderation workstation: work the report queue, see the player's history, ban, unban, edit bans, dismiss.",
+  "contract": 1
+}

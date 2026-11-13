@@ -89,3 +89,60 @@ export const stationState = (station) => (!station.online ? ['offline', 'Offline
 
 export const openSettings = () => invoke('settings_open');
 export const manageKeys = () => invoke('credentials_manage');
+
+// The additional options (settings window only). While off, hide hard-to-undo actions:
+// delete fleet, move or delete station, restart.
+export async function additionalOptions() {
+  try { return !!(await invoke('settings_get')).additionalOptions; } catch { return false; }
+}
+
+// An in-page confirmation (window.confirm is not available in every webview). Resolves true
+// only when the action button is pressed; Escape or Cancel resolve false.
+export function confirmBox(title, text, label = 'Confirm', danger = true) {
+  return new Promise((resolve) => {
+    const dialog = h('dialog', { class: 'confirm' });
+    const done = (yes) => { dialog.returnValue = yes ? 'yes' : 'no'; dialog.close(); };
+    dialog.append(h('h2', { text: title }), h('p', { text }), h('div', { class: 'confirm-actions' },
+      h('button', { type: 'button', text: 'Cancel', onclick: () => done(false) }),
+      h('button', { type: 'button', class: danger ? 'danger' : 'primary', text: label, onclick: () => done(true) })));
+    dialog.addEventListener('close', () => { resolve(dialog.returnValue === 'yes'); dialog.remove(); });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
+// A short message in the corner: what a write did, or why it failed.
+export function toast(text, kind = 'ok') {
+  let host = document.getElementById('toasts');
+  if (!host) {
+    host = h('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' });
+    document.body.append(host);
+  }
+  const node = h('div', { class: `toast ${kind}`, text });
+  host.append(node);
+  setTimeout(() => node.remove(), kind === 'bad' ? 8000 : 4000);
+}
+
+// Runs a write with its button disabled; reports the outcome as a toast. Returns the answer,
+// or undefined when it failed.
+export async function act(button, work, done) {
+  if (button) button.disabled = true;
+  try {
+    const result = await work();
+    if (done) toast(done);
+    return result ?? true;
+  } catch (err) {
+    toast(message(err), 'bad');
+    return undefined;
+  } finally { if (button) button.disabled = false; }
+}
+
+// Fills a <select> with the fleets this key can open and remembers the pick.
+export async function fillFleets(select) {
+  const fleets = await openableFleets();
+  select.replaceChildren(...fleets.map((fleet) => h('option', { value: fleet.fleet_id, text: fleet.fleet_name ?? fleet.fleet_id })));
+  const wanted = prefs.get('fleet');
+  if (fleets.some((fleet) => fleet.fleet_id === wanted)) select.value = wanted;
+  select.addEventListener('change', () => prefs.set('fleet', select.value));
+  return fleets;
+}
