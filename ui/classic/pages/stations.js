@@ -45,7 +45,7 @@ async function station({ fleetId, fleet, base, rest, fresh }) {
   const drawTabs = (hidden) => subtabs(
     tab(stationBase, !section, h('span', { class: 'eyebrow', text: 'Station' }),
       h('span', { class: 'gradient', text: data.station_name ?? stationId })),
-    ...SECTIONS.filter(([slug]) => slug === section || (hidden && !hidden.has(slug)))
+    ...SECTIONS.filter(([slug]) => hidden && !hidden.has(slug))
       .map(([slug, label, glyph]) => tab(`${stationBase}/${slug}`, section === slug, icon(glyph), label)));
   drawTabs(null);
   stationRefused(fleetId, stationId).then((hidden) => { if (fresh()) drawTabs(hidden); });

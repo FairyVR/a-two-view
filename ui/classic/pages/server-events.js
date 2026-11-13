@@ -56,8 +56,10 @@ export default function serverEvents({ fleetId, stationId, fresh }) {
   ];
   let ticket = 0;
   let pages = 1;
+  let loading = true; // while a page is on its way, the search has nothing to narrow
 
   function draw() {
+    if (loading) return;
     const query = search.value.trim().toLowerCase();
     const shown = query ? events.filter((event) => [event.station_id, event.event_type, event.event_data]
       .some((value) => String(value ?? '').toLowerCase().includes(query))) : events;
@@ -78,6 +80,8 @@ export default function serverEvents({ fleetId, stationId, fresh }) {
   async function load() {
     const current = ++ticket;
     const latest = () => fresh() && current === ticket; // a later Refresh or page change wins
+    loading = true;
+    events = [];
     results.replaceChildren(loadingBar('Loading server events'));
     let data;
     try {
@@ -88,6 +92,7 @@ export default function serverEvents({ fleetId, stationId, fresh }) {
       return;
     }
     if (!latest()) return;
+    loading = false;
     events = list(data?.items);
     pages = Number(data?.page?.pages) || 1;
     draw();

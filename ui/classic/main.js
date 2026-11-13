@@ -37,14 +37,13 @@ let keySignature = '';
 let fleet = null; // { id, data } for the fleet being viewed
 let renderId = 0;
 
-// `hidden` is the set from fleetRefused, or null until the answers are in. Until then only the
-// open tab shows, so tabs the key cannot use never flash up; none is hidden for lack of an answer.
+// `hidden` is the set from fleetRefused, or null until the answers are in. Until then no tab
+// shows, so tabs the key cannot use never flash up; once answered, only allowed tabs show.
 function renderTabs(base, current, name, hidden) {
   $('tabs').replaceChildren(
     h('a', { class: 'tab', href: '#/', 'aria-label': 'All fleets', title: 'All fleets' }, icon('home')),
     tab(base, !current, h('span', { class: 'eyebrow', text: 'Fleet' }), h('span', { class: 'gradient', text: name ?? '…' })),
-    // The open tab stays, so a link straight to a page this key cannot read still shows where it is.
-    ...FLEET_TABS.filter(([slug]) => slug === current || (hidden && !hidden.has(slug)))
+    ...FLEET_TABS.filter(([slug]) => hidden && !hidden.has(slug))
       .map(([slug, label, glyph]) => tab(`${base}/${slug}`, current === slug, icon(glyph), label)),
   );
   $('tabs').hidden = false;
