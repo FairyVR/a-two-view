@@ -38,7 +38,8 @@
 /* Gamemode overrides */
 .config-gamemode-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .config-search { max-width: 22rem; }
-.config-mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .5rem; }
+.config-mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .5rem;
+  max-height: 22rem; overflow-y: auto; padding-right: .25rem; } /* stations load dozens; keep the picked one in reach */
 .config-mode-card { display: grid; gap: .25rem; justify-items: start; text-align: left; padding: .75rem 1rem; font: inherit; color: #fff;
   background: rgb(var(--surface-700)); border: 1px solid rgb(var(--surface-500)); border-radius: var(--rounded); cursor: pointer; }
 .config-mode-card:hover { border-color: rgb(var(--surface-400)); }
