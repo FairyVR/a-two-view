@@ -56,3 +56,12 @@ Never commit an API key.
 ## License
 
 MIT
+
+## Installers for Windows, macOS and Linux
+
+GitHub > Actions > **Build installers** > Run workflow. It builds a Windows installer (`.exe`),
+a macOS app and disk image (`.dmg`) and Linux packages (`.deb`, `.AppImage`), and keeps them
+as downloadable artifacts of that run, visible only to people with access to this repository.
+
+They are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn the first time
+(Windows: More info > Run anyway; macOS: right-click the app > Open).
