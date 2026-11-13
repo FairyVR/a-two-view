@@ -37,8 +37,8 @@
     <section class="panel" id="data">
       <h2>Your data</h2>
       <p><strong>Everything A-Two-View keeps stays on this computer.</strong> There is no A-Two-View
-        server, no account, no analytics and no tracking. Nothing you do here is visible to other
-        people through this app.</p>
+        server, no account, no analytics and no tracking. A-Two-View itself shares nothing about you;
+        the only places it connects to are listed below.</p>
 
       <h3>Kept on this computer</h3>
       <ul class="facts">
@@ -58,15 +58,18 @@
         <li><strong>api.oriondrift.net</strong> (Orion Drift's API): every request, signed with your key. This is
           the only place your key is ever sent.</li>
         <li><strong>Fleet logo addresses</strong>: when a fleet has a logo, the app downloads that image from the
-          address its fleet set. No key and no data of yours go with it.</li>
-        <li><strong>dashboard.oriondrift.net</strong>: only when you open the official dashboard window, which
-          works like a normal browser tab.</li>
+          address its fleet set. Your key and your data never go with it, but like any download, that image
+          host sees your IP address and when the image was fetched.</li>
+        <li><strong>The official dashboard window</strong>, only when you open it: it is a normal web page
+          (dashboard.oriondrift.net), so it also loads whatever that site loads, such as its icons and its
+          sign-in provider. A-Two-View does not control that page.</li>
       </ul>
 
       <h3>Worth knowing</h3>
       <ul class="facts">
-        <li>What you save to a fleet (its config, roles, bans, events) is saved on Orion Drift's servers, like it
-          is from the official dashboard. Orion Drift lets any API key read public fleets' configs.</li>
+        <li>What you save to a fleet (its config, roles, bans, events) is saved on Orion Drift's servers and is
+          seen by other people there: other admins, players in game, and, for public fleets' configs, anyone with
+          an API key. That is the same as saving it from the official dashboard.</li>
         <li>Removing a key in API keys deletes it from the keyring.</li>
       </ul>
       <div class="row">

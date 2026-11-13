@@ -271,8 +271,9 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
 
   function overrides() {
     const all = overrideKeys();
-    const known = new Set(Object.values(gamemodes).flat().map((entry) => entry.key.toLowerCase()));
-    const stray = all.filter((key) => !known.has(key.toLowerCase()));
+    // Exact match, as the parameter table looks keys up exactly: an override in other casing is listed here.
+    const known = new Set(Object.values(gamemodes).flat().map((entry) => entry.key));
+    const stray = all.filter((key) => !known.has(key));
     const resetAll = () => confirmDialog('Reset all gamemode overrides',
       `This removes ${all.length === 1 ? 'the one gamemode override' : `all ${all.length} gamemode overrides`} from this config, `
         + 'so every gamemode goes back to its defaults. '

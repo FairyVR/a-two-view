@@ -20,17 +20,20 @@ account, no analytics and no tracking. The app shows the same account of this in
   only place your key is ever sent. The address is fixed in the app; an interface cannot
   change it.
 - **Fleet logo addresses**: when a fleet has a logo, the app downloads that image from the
-  address the fleet set (https only, images only). No key and no data of yours go with it.
-- **dashboard.oriondrift.net**: only when you open the official dashboard window.
+  address the fleet set (https only, images only). Your key and your data never go with it,
+  but like any download, the image host sees your IP address and when the image was fetched.
+- **The official dashboard window**, only when you open it: it is a normal web page
+  (dashboard.oriondrift.net), so it also loads whatever that site loads (its icons, its
+  sign-in provider and so on). A-Two-View does not control that page.
 
-Nothing else. Interfaces (UI packs) cannot reach the network at all: the app's content
+Nothing else is contacted by the app itself. Interfaces (UI packs) cannot reach the network at all: the app's content
 security policy blocks it, and they ask the app for everything.
 
 ## Worth knowing
 
-- What you save to a fleet (config, roles, bans, events) is stored on Orion Drift's
-  servers, exactly as when you use the official dashboard.
-- Orion Drift's API lets any API key read the config of public fleets. That is Orion Drift's
-  rule, not something A-Two-View adds.
+- What you save to a fleet (config, roles, bans, events) is stored on Orion Drift's servers
+  and seen by other people there: other admins, players in game, and, for a public fleet's
+  config, anyone with an API key (Orion Drift's API lets any key read public fleets'
+  configs). That is the same as saving it from the official dashboard.
 - To remove everything: delete your keys in **Settings > API keys** (this removes them from
   the keyring), then delete the two folders above.

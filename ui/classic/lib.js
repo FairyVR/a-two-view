@@ -70,6 +70,7 @@ export async function api(endpointId, params, body) {
 const ACCESS_KEY = 'classic.access';
 const ACCESS_MS = 3_600_000;
 const access = new Map();
+let generation = 0; // bumped by forgetAnswers, so an answer asked for before it is not saved
 const saved = (() => {
   try {
     const kept = JSON.parse(localStorage.getItem(ACCESS_KEY) ?? 'null');
@@ -80,15 +81,19 @@ const save = () => {
   try { localStorage.setItem(ACCESS_KEY, JSON.stringify(saved)); } catch { /* not remembered */ }
 };
 export function canRead(endpointId, params) {
+  if (Date.now() - saved.at >= ACCESS_MS) forgetAnswers(); // the hour is up, also while open
   const credentialId = $('credential').value || null;
   const key = JSON.stringify([credentialId, endpointId, params]);
   if (!access.has(key)) {
     if (key in saved.results) access.set(key, Promise.resolve(saved.results[key]));
     else {
+      const asked = generation;
       access.set(key, invoke('endpoint_call', { endpointId, credentialId, params }).then((res) => {
         const allowed = !(res.status === 401 && res.data?.error_name === 'Invalid Permissions');
-        saved.results[key] = allowed;
-        save();
+        if (asked === generation) {
+          saved.results[key] = allowed;
+          save();
+        }
         return allowed;
       }, () => true));
     }
@@ -97,6 +102,7 @@ export function canRead(endpointId, params) {
 }
 // Forgets every kept answer: reads, access checks, and the saved access checks.
 export function forgetAnswers() {
+  generation += 1;
   answers.clear();
   access.clear();
   saved.at = Date.now();
@@ -189,8 +195,10 @@ export function toggle(label, key, onchange = rerender, start = false) {
   return h('label', { class: 'toggle' }, input, label);
 }
 
+// Every refresh button asks the server again: kept answers and access checks are forgotten first.
 export const refreshButton = (onclick = refresh) =>
-  h('button', { class: 'btn filled-surface', type: 'button', 'aria-label': 'Refresh', title: 'Refresh', onclick }, icon('refresh'));
+  h('button', { class: 'btn filled-surface', type: 'button', 'aria-label': 'Refresh', title: 'Refresh',
+    onclick: () => { forgetAnswers(); onclick(); } }, icon('refresh'));
 
 // The official dashboard shows status as a blank coloured chip. The label keeps it from
 // being colour-only.
