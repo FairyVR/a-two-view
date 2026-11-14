@@ -96,10 +96,11 @@ function switchInput(label, checked, onchange, focus) {
   return h('label', { class: 'toggle' }, input, label);
 }
 
-// One value, edited as its default's type: a number box, a switch, or text.
-function valueInput(label, kind, value, set) {
+// One value, edited as its default's type: a number box, a switch, or text. `focus` names it
+// for draw(), so a set() that redraws keeps it focused.
+function valueInput(label, kind, value, set, focus) {
   if (kind === 'boolean') {
-    const input = h('input', { type: 'checkbox', role: 'switch', 'aria-label': label });
+    const input = h('input', { type: 'checkbox', role: 'switch', 'aria-label': label, 'data-focus': focus });
     input.checked = value === true || value === 'true';
     input.addEventListener('change', () => set(input.checked));
     return h('label', { class: 'toggle' }, input);
@@ -107,6 +108,7 @@ function valueInput(label, kind, value, set) {
   const number = kind === 'number';
   const input = h('input', {
     class: `input ${number ? 'config-number' : ''}`, type: number ? 'number' : 'text', step: number ? 'any' : null, 'aria-label': label,
+    'data-focus': focus,
   });
   input.value = value == null ? '' : toText(value);
   input.addEventListener('input', () => set(number && input.value !== '' ? Number(input.value) : input.value));
@@ -136,11 +138,16 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
     json.textContent = JSON.stringify(config, null, 2);
     onchange?.(config);
   };
-  // Redraws keep open sections and the focused control, so a switch can be used by keyboard.
+  // Redraws keep open sections and the focused control (and its caret, so typing carries on),
+  // so a switch can be used by keyboard and a box can redraw as it is typed in.
   const draw = () => {
-    const focus = document.activeElement?.dataset?.focus;
+    const active = document.activeElement;
+    const focus = active?.dataset?.focus;
+    const { selectionStart: start, selectionEnd: end } = active ?? {}; // null on number boxes and switches
     body.replaceChildren(...(raw ? rawView() : fullView()));
-    if (focus) body.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus();
+    const next = focus && body.querySelector(`[data-focus="${CSS.escape(focus)}"]`);
+    next?.focus();
+    if (next && start != null) next.setSelectionRange(start, end);
   };
   const set = (key, value, redraw) => {
     config[key] = value;
@@ -232,7 +239,7 @@ export function configEditor({ type, load, save, remove, netvars, fresh, onsaved
       return h('tr', { class: overridden ? 'config-overridden' : null },
         h('td', {}, h('span', { class: 'config-param', text: entry.name }), overridden && h('span', { class: 'chip ok config-pill', text: 'changed' })),
         h('td', { text: toText(entry.def) }),
-        h('td', {}, valueInput(entry.name, typeof entry.def, value, (v) => set(entry.key, v, !overridden))),
+        h('td', {}, valueInput(entry.name, typeof entry.def, value, (v) => set(entry.key, v, !overridden), `override:${entry.key}`)),
         h('td', {}, overridden && h('button', { class: 'btn btn-sm ghost-secondary', type: 'button', text: 'Reset',
           'aria-label': `Reset ${entry.name} to its default`, onclick: () => drop(entry.key) })));
     });
