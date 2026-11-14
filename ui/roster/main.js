@@ -156,8 +156,10 @@ function roleCase(role) {
   ];
 }
 
+// The add form is drawn whatever the members read answers: only a write's own 401 says no.
 function membersCard(role, fleetId) {
-  const node = card('Members', loading('Loading members'));
+  const heading = h('h3', { text: 'Members' });
+  const members = h('ul', { class: 'members' }, h('li', {}, loading('Loading members')));
   const mine = state.ticket;
   const names = h('textarea', { 'aria-label': 'Usernames to add', placeholder: 'Usernames to add: one per line, or separated by commas' });
   const add = h('button', { type: 'button', class: 'primary', text: 'Add to role' });
@@ -184,19 +186,18 @@ function membersCard(role, fleetId) {
       const data = await api('roles.members', { fleetId, roleId: role.role_id });
       if (mine !== state.ticket) return;
       const users = list(data?.users);
-      node.replaceChildren(h('h3', { text: `Members (${users.length})` }),
-        h('ul', { class: 'members' }, users.length ? users.map((user) => h('li', {}, h('span', { text: user.username ?? user.user_id }),
-          h('small', { class: 'muted', text: `seen ${ago(user.last_login) || 'never'}` }),
-          h('button', { type: 'button', text: 'Remove', onclick: async (event) => {
-            if (!(await confirmBox(`Remove ${user.username ?? user.user_id}?`, `They lose the ${role.role_name} role.`, 'Remove', true, adminWord(role)))) return;
-            if (await act(event.target, () => api('roles.unassign', { fleetId, roleId: role.role_id, userId: user.user_id }),
-              `${user.username ?? user.user_id} removed from ${role.role_name}.`)) draw();
-          } }))) : h('li', { class: 'muted', text: 'Nobody has this role.' })),
-        field('Add players', names), h('div', { class: 'row' }, add), results);
-    } catch (err) { if (mine === state.ticket) node.replaceChildren(h('h3', { text: 'Members' }), failure(err)); }
+      heading.textContent = `Members (${users.length})`;
+      members.replaceChildren(...(users.length ? users.map((user) => h('li', {}, h('span', { text: user.username ?? user.user_id }),
+        h('small', { class: 'muted', text: `seen ${ago(user.last_login) || 'never'}` }),
+        h('button', { type: 'button', text: 'Remove', onclick: async (event) => {
+          if (!(await confirmBox(`Remove ${user.username ?? user.user_id}?`, `They lose the ${role.role_name} role.`, 'Remove', true, adminWord(role)))) return;
+          if (await act(event.target, () => api('roles.unassign', { fleetId, roleId: role.role_id, userId: user.user_id }),
+            `${user.username ?? user.user_id} removed from ${role.role_name}.`)) draw();
+        } }))) : [h('li', { class: 'muted', text: 'Nobody has this role.' })]));
+    } catch (err) { if (mine === state.ticket) members.replaceChildren(h('li', {}, failure(err))); }
   };
   draw();
-  return node;
+  return card(null, heading, members, field('Add players', names), h('div', { class: 'row' }, add), results);
 }
 
 // ── One player's roles ──────────────────────────────────────────────────────────────────
