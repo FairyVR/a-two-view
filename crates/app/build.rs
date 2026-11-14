@@ -16,6 +16,7 @@ fn main() {
         "settings_open",
         "dashboard_open",
         "options_set",
+        "data_report",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("tauri build failed");

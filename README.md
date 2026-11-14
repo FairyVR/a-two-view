@@ -62,3 +62,18 @@ Never commit an API key.
 ## License
 
 MIT
+
+## Your data
+
+Keys stay in your system keyring, settings stay on your computer, and your key is only
+ever sent to Orion Drift's API. Details: [PRIVACY.md](PRIVACY.md), also shown in the app
+under Settings > Your data.
+
+## Installers for Windows, macOS and Linux
+
+GitHub > Actions > **Build installers** > Run workflow. It builds a Windows installer (`.exe`),
+a macOS app and disk image (`.dmg`) and Linux packages (`.deb`, `.AppImage`), and keeps them
+as downloadable artifacts of that run, visible only to people with access to this repository.
+
+They are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn the first time
+(Windows: More info > Run anyway; macOS: right-click the app > Open).

@@ -13,7 +13,8 @@ sizes: [[Theme Tokens]].
 
 ## Pages
 
-34 routes. Tick = built in the `classic` pack.
+34 routes. Tick = built in the `classic` pack. `classic` also has two pages the official site
+does not: the Mod desk and Event desk of the role presets ([[Presets]]).
 
 | Route | Page | In classic |
 | --- | --- | --- |

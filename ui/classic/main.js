@@ -1,7 +1,7 @@
 // Classic: mirrors the official A2 station dashboard. This file is the router and start-up;
 // each page is a file in pages/. Layout notes and what each official page does are in
 // A2-View-Vault/Design/Dashboard Reference.md.
-import { $, api, appSettings, failure, fleetRefused, forgetAccess, h, icon, invoke, loadingBar, manageKeys, prefs, show, subtabs, tab }
+import { $, api, appSettings, failure, fleetRefused, forgetAnswers, loadMethods, h, icon, invoke, loadingBar, manageKeys, prefs, show, subtabs, tab }
   from './lib.js';
 import home, { resetHome } from './pages/home.js';
 import overview from './pages/overview.js';
@@ -13,6 +13,9 @@ import events from './pages/events.js';
 import serverEvents from './pages/server-events.js';
 import moderation from './pages/moderation.js';
 import adminSettings from './pages/admin-settings.js';
+import modDesk from './pages/mod-desk.js';
+import eventDesk from './pages/event-desk.js';
+import { PRESETS, currentPreset, presetId } from './presets.js';
 
 // Same order, labels and icons as the official fleet menu. The official dashboard hides
 // tabs the signed-in user lacks a scope for; an API key's scopes are not listed anywhere, so
@@ -31,6 +34,18 @@ const FLEET_TABS = [
   ['moderation', 'Moderation', 'account-alert', moderation],
   ['admin-settings', 'Admin Settings', 'security', adminSettings],
 ];
+// Pages the official site does not have, offered by role presets (presets.js).
+const DESK_TABS = [
+  ['mod-desk', 'Mod desk', 'shield-lock-outline', modDesk],
+  ['event-desk', 'Event desk', 'stadium', eventDesk],
+];
+const ALL_TABS = [...FLEET_TABS, ...DESK_TABS];
+
+// The tabs the current preset offers, in its order.
+function offeredTabs() {
+  const wanted = currentPreset().tabs;
+  return wanted ? wanted.map((slug) => ALL_TABS.find(([s]) => s === slug)) : FLEET_TABS;
+}
 
 let keys = [];
 let keySignature = '';
@@ -43,13 +58,14 @@ function renderTabs(base, current, name, hidden) {
   $('tabs').replaceChildren(
     h('a', { class: 'tab', href: '#/', 'aria-label': 'All fleets', title: 'All fleets' }, icon('home')),
     tab(base, !current, h('span', { class: 'eyebrow', text: 'Fleet' }), h('span', { class: 'gradient', text: name ?? '…' })),
-    ...FLEET_TABS.filter(([slug]) => hidden && !hidden.has(slug))
+    ...offeredTabs().filter(([slug]) => hidden && !hidden.has(slug))
       .map(([slug, label, glyph]) => tab(`${base}/${slug}`, current === slug, icon(glyph), label)),
   );
   $('tabs').hidden = false;
 }
 
 async function fleetView(id, current, rest, fresh) {
+  current ||= currentPreset().landing; // a preset may open fleets on its desk
   const base = `#/fleets/${encodeURIComponent(id)}`;
   let hidden = null;
   const drawTabs = () => renderTabs(base, current, fleet?.id === id ? fleet.data?.fleet_name : null, hidden);
@@ -70,7 +86,7 @@ async function fleetView(id, current, rest, fresh) {
     }
     drawTabs();
   }
-  const page = current ? FLEET_TABS.find(([slug]) => slug === current)?.[3] : overview;
+  const page = current ? ALL_TABS.find(([slug]) => slug === current)?.[3] : overview;
   if (!page) return show(failure('There is no such page.'));
   try {
     await page({ fleetId: id, fleet: fleet.data, base, rest, fresh });
@@ -119,12 +135,12 @@ async function loadKeys() {
 
 function refresh() {
   fleet = null;
-  forgetAccess();
+  forgetAnswers();
   route();
 }
 
 async function start() {
-  const [settings] = await Promise.all([invoke('settings_get'), loadKeys()]);
+  const [settings] = await Promise.all([invoke('settings_get'), loadKeys(), loadMethods()]);
   appSettings.additionalOptions = !!settings.additionalOptions;
   route();
 }
@@ -132,6 +148,11 @@ async function start() {
 // The official dashboard, API keys, the UI switch and the additional options live in the
 // app's own settings window, outside any UI pack.
 $('settings').addEventListener('click', () => invoke('settings_open').catch((err) => show(failure(err))));
+$('preset').replaceChildren(...Object.entries(PRESETS).map(([id, preset]) => option(id, preset.label, id === presetId())));
+$('preset').addEventListener('change', (event) => {
+  prefs.set('preset', event.target.value);
+  route();
+});
 $('credential').addEventListener('change', (event) => {
   prefs.set('credential', event.target.value);
   resetHome();

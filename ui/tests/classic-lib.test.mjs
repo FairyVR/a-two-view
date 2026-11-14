@@ -3,13 +3,13 @@
 import { calls, reset } from './stub.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, canRead, fleetRefused, forgetAccess, openableFleets, parseTime } from '../classic/lib.js';
+import { api, canRead, fleetRefused, forgetAnswers, openableFleets, parseTime } from '../classic/lib.js';
 import { parseEventData } from '../classic/pages/server-events.js';
 import { recurrence } from '../classic/pages/event-form.js';
 
 const refused = { ok: false, status: 401, data: { error_name: 'Invalid Permissions' } };
 const ok = (data = {}) => ({ ok: true, status: 200, data });
-beforeEach(() => { reset(); forgetAccess(); });
+beforeEach(() => { reset(); forgetAnswers(); });
 
 test('canRead is false only for 401 "Invalid Permissions"', async () => {
   const answers = {
@@ -28,14 +28,14 @@ test('canRead treats a failed request (no key, network down) as allowed', async 
   assert.equal(await canRead('fleet.get', { fleetId: 'f' }), true);
 });
 
-test('canRead asks once per key, endpoint and params until forgetAccess', async () => {
+test('canRead asks once per key, endpoint and params until forgetAnswers', async () => {
   calls.answer = async () => ok();
   await canRead('roles.list', { fleetId: 'f' });
   await canRead('roles.list', { fleetId: 'f' });
   assert.equal(calls.log.length, 1);
   await canRead('roles.list', { fleetId: 'g' });
   assert.equal(calls.log.length, 2);
-  forgetAccess();
+  forgetAnswers();
   await canRead('roles.list', { fleetId: 'f' });
   assert.equal(calls.log.length, 3);
 });

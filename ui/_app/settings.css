@@ -5,3 +5,8 @@ select { font: inherit; color: var(--text); background: var(--bg); border: 1px s
 .switch { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .switch input { width: 18px; height: 18px; accent-color: var(--accent); }
 em { color: var(--dim); font-style: normal; }
+h3 { margin: 6px 0 0; font-size: 14px; }
+.facts { margin: 0; padding-left: 18px; display: grid; gap: 6px; list-style: disc; }
+.facts li { display: list-item; background: none; border: 0; padding: 0; color: var(--dim); }
+.facts strong { color: var(--text); }
+code { font-size: 12px; overflow-wrap: anywhere; color: var(--text); }

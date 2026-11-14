@@ -54,6 +54,14 @@ async function station({ fleetId, fleet, base, rest, fresh }) {
   return page({ fleetId, fleet, stationId, station: data, base: stationBase, rest: tail, fresh });
 }
 
+// Shared with the event desk.
+export function stationStatus(item) {
+  const [kind, label] = !item.online ? ['bad', 'Offline']
+    : item.disabled ? ['warn', 'Online, but not visible in-game']
+    : ['ok', 'Online'];
+  return statusChip(kind, label);
+}
+
 export default function stations(context) {
   const { fleet, base, rest } = context;
   if (rest.length) return station(context);
@@ -68,16 +76,13 @@ export default function stations(context) {
   if (!shown.length) return show(header, h('div', { class: 'h3', text: 'No Stations Found' }));
 
   const rows = shown.map((item) => {
-    const [kind, label] = !item.online ? ['bad', 'Offline']
-      : item.disabled ? ['warn', 'Online, but not visible in-game']
-      : ['ok', 'Online'];
     const href = `${base}/stations/${encodeURIComponent(item.station_id ?? '')}`;
     return h('tr', { onclick: (event) => { if (!event.target.closest('a')) location.hash = href; } },
       h('td', {}, h('a', { class: 'h5', href, text: item.station_name ?? item.station_id ?? '' })),
       h('td', { text: ago(item.created) }),
       h('td', { class: 'hide-sm', text: item.region ?? '' }),
       h('td', { class: 'hide-sm' }, h('code', { text: String(item.version ?? '') })),
-      h('td', {}, statusChip(kind, label)),
+      h('td', {}, stationStatus(item)),
       h('td', {}, h('code', { text: String(item.player_count ?? 0) })));
   });
   show(

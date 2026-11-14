@@ -290,11 +290,29 @@ fn ui_packs_list<R: Runtime>(app: AppHandle<R>) -> Vec<Pack> {
     packs(&app)
 }
 
-/// Opens the app-owned settings window (official dashboard, API keys, UI, additional options).
+/// Opens the app-owned settings window (official dashboard, API keys, UI, additional options,
+/// your data). `section: "data"` opens it at "Your data".
 #[tauri::command]
-async fn settings_open<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    let url = WebviewUrl::App("_app/settings.html".into());
-    open_window(&app, "settings", url, "A-Two-View settings", (480.0, 560.0))
+async fn settings_open<R: Runtime>(
+    app: AppHandle<R>,
+    section: Option<String>,
+) -> Result<(), String> {
+    let page = match section.as_deref() {
+        Some("data") => "_app/settings.html#data",
+        _ => "_app/settings.html",
+    };
+    if let (Some(window), Some("data")) = (app.get_webview_window("settings"), section.as_deref()) {
+        window
+            .eval("location.hash = 'data'")
+            .map_err(|e| e.to_string())?;
+    }
+    open_window(
+        &app,
+        "settings",
+        WebviewUrl::App(page.into()),
+        "A-Two-View settings",
+        (520.0, 640.0),
+    )
 }
 
 /// Opens the official dashboard in its own window. That window loads a remote page, so
@@ -312,6 +330,61 @@ async fn dashboard_open<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
 }
 
 // ── Commands for the app-owned settings window only (capabilities/settings.json) ────
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredFile {
+    name: String,
+    bytes: u64,
+}
+
+/// What the app keeps on this computer, for the settings window's "Your data" section.
+/// Names, places and sizes only; never the contents.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DataReport {
+    config_dir: String,
+    config_files: Vec<StoredFile>,
+    keys: usize,
+    web_data_dir: String,
+    web_data_bytes: u64,
+}
+
+fn folder_bytes(path: &std::path::Path) -> u64 {
+    std::fs::read_dir(path).map_or(0, |entries| {
+        entries
+            .flatten()
+            .map(|entry| match entry.file_type() {
+                Ok(kind) if kind.is_dir() => folder_bytes(&entry.path()),
+                _ => entry.metadata().map_or(0, |m| m.len()),
+            })
+            .sum()
+    })
+}
+
+#[tauri::command]
+fn data_report<R: Runtime>(app: AppHandle<R>) -> Result<DataReport, String> {
+    let config_dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    let web_data_dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    let config_files = ["credentials.json", "settings.json"]
+        .into_iter()
+        .filter_map(|name| {
+            let bytes = std::fs::metadata(config_dir.join(name)).ok()?.len();
+            Some(StoredFile {
+                name: name.into(),
+                bytes,
+            })
+        })
+        .collect();
+    let keys = store::read::<Vec<store::Credential>>(&config_dir.join("credentials.json"))?.len();
+    Ok(DataReport {
+        config_dir: config_dir.display().to_string(),
+        config_files,
+        keys,
+        web_data_bytes: folder_bytes(&web_data_dir),
+        web_data_dir: web_data_dir.display().to_string(),
+    })
+}
 
 /// Turns the additional options on or off and reloads the main window so the pack sees it.
 /// Only the settings window may call this: a pack must not switch it on by itself.
@@ -367,6 +440,7 @@ fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             settings_open,
             dashboard_open,
             options_set,
+            data_report,
         ])
 }
 
@@ -692,9 +766,11 @@ mod tests {
         let main = window(&app, "main");
         let settings = window(&app, "settings");
         assert!(denied(invoke(&main, "options_set", LOCAL)));
+        assert!(denied(invoke(&main, "data_report", LOCAL)));
         assert!(!denied(invoke(&main, "settings_open", LOCAL)));
         let result = invoke(&settings, "options_set", LOCAL);
         assert!(result.is_err() && !denied(result.clone()), "{result:?}");
+        assert!(!denied(invoke(&settings, "data_report", LOCAL)));
         assert!(denied(invoke(&settings, "endpoint_call", LOCAL)));
     }
 
