@@ -21,8 +21,9 @@ const KINDS: [&str; 5] = [
 /// and anyone who can write that config chooses it, so an open list would let them make the app
 /// send requests anywhere, LAN hosts included. Entries are domain names, so IP literals never match.
 // shortcut: the logo is a free-text URL in the official dashboard (no upload, no fixed host), and
-// no real fleet's logo has been seen yet. These are common public image hosts, guessed. Replace
-// the list with the hosts real fleets use once fleet.list has been read with a key.
+// no real fleet's logo has been seen yet. These are common public image hosts, guessed; the owner
+// chose an allowlist over "any public host" (2026-11-14). Add the hosts real fleets use once
+// fleet.list has been read with a key.
 const LOGO_HOSTS: [&str; 6] = [
     "oriondrift.net",
     "i.imgur.com",

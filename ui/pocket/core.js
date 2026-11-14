@@ -53,9 +53,10 @@ export function useKey(id) {
 
 // An HTTP error rejects with `status`, and `refused` when the key lacks the permission
 // (401 "Invalid Permissions"). Only `refused` may be used to hide anything.
-export async function api(endpointId, params, body) {
+// `key` pins the call to one credential, so an answer can't be filed under a key switched to meanwhile.
+export async function api(endpointId, params, body, key = credentialId) {
   // invoke rejects with a plain string; make it an Error so callers can tell failure from data.
-  const res = await invoke('endpoint_call', { endpointId, credentialId, params, body })
+  const res = await invoke('endpoint_call', { endpointId, credentialId: key, params, body })
     .catch((err) => { throw err instanceof Error ? err : new Error(message(err)); });
   if (res.ok) return res.data;
   const data = res.data;
@@ -69,10 +70,10 @@ export async function api(endpointId, params, body) {
 
 // Every public fleet (with its stations), and which of them this key can open.
 const MAX_PAGES = 1000; // 64,000 fleets: past this the API is looping, not listing
-export async function allFleets() {
+export async function allFleets(key = credentialId) {
   const fleets = [];
   for (let page = 1; ; page++) {
-    const data = await api('fleet.list', { include_config: true, include_stations: true, include_offline_fleets: true, page_size: 64, page });
+    const data = await api('fleet.list', { include_config: true, include_stations: true, include_offline_fleets: true, page_size: 64, page }, undefined, key);
     fleets.push(...list(data?.items));
     if (page >= (Number(data?.page?.pages) || 1)) break;
     if (page >= MAX_PAGES) {
@@ -88,15 +89,15 @@ export async function allFleets() {
 const access = new Map(); // credentialId → { at, open: Map(fleetId → may open) }
 export async function openableFleets(maxAgeMs = 0) {
   const key = credentialId;
-  const fleets = await allFleets();
+  const fleets = await allFleets(key);
   const cached = access.get(key);
   const known = cached && Date.now() - cached.at < maxAgeMs ? cached : { at: Date.now(), open: new Map() };
   const open = new Map(known.open);
   const ask = fleets.filter((fleet) => !open.has(fleet.fleet_id));
-  const answers = await Promise.all(ask.map((fleet) => api('fleet.get', { fleetId: fleet.fleet_id })
+  const answers = await Promise.all(ask.map((fleet) => api('fleet.get', { fleetId: fleet.fleet_id }, undefined, key)
     .then(() => true, (err) => !err.refused)));
   ask.forEach((fleet, index) => open.set(fleet.fleet_id, answers[index]));
-  if (credentialId === key) access.set(key, { at: known.at, open }); // a key switched mid-way stores nothing
+  access.set(key, { at: known.at, open }); // every answer above came from `key`
   return fleets.filter((fleet) => open.get(fleet.fleet_id));
 }
 
@@ -137,8 +138,8 @@ export function confirmBox(title, text, label = 'Confirm', danger = true, word =
     const go = h('button', { type: 'button', class: danger ? 'danger' : 'primary', text: label, disabled: !!word, onclick: () => done(true) });
     const typed = word && h('input', { type: 'text', autocomplete: 'off', 'aria-label': `Type ${word} to confirm`,
       oninput: () => { go.disabled = typed.value !== word; } });
-    dialog.append(h('h2', { text: title }), h('p', { text }), typed && h('label', { class: 'field' }, `Type "${word}" to confirm`, typed),
-      h('div', { class: 'confirm-actions' }, h('button', { type: 'button', text: 'Cancel', onclick: () => done(false) }), go));
+    dialog.append(...[h('h2', { text: title }), h('p', { text }), typed && h('label', { class: 'field' }, `Type "${word}" to confirm`, typed),
+      h('div', { class: 'confirm-actions' }, h('button', { type: 'button', text: 'Cancel', onclick: () => done(false) }), go)].filter(Boolean));
     dialog.addEventListener('close', () => { resolve(dialog.returnValue === 'yes'); dialog.remove(); });
     document.body.append(dialog);
     dialog.showModal();

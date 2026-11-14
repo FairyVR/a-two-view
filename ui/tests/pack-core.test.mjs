@@ -127,17 +127,19 @@ test('openableFleets asks about a fleet it has not seen even while the cache is 
   assert.deepEqual(calls.log.filter(([, a]) => a?.endpointId === 'fleet.get').map(([, a]) => a.params.fleetId), ['n0', 'n1']);
 });
 
-test('openableFleets stores nothing when the key changes while it is asking', async () => {
-  calls.answer = async (_, { endpointId }) => {
-    if (endpointId === 'fleet.list') return ok({ items: [{ fleet_id: 's' }], page: { pages: 1 } });
-    useKey('k5'); // the user switches key while fleet.get is in flight
-    return { ok: false, status: 401, data: { error_name: 'Invalid Permissions' } };
+test('openableFleets files each answer under the key that asked, even across A→B→A switches', async () => {
+  // k6 may open fleet s, k7 may not. The user flips k6 → k7 → k6 while k6's check is in flight.
+  calls.answer = async (_, { endpointId, credentialId: key }) => {
+    if (endpointId === 'fleet.list') { useKey('k7'); return ok({ items: [{ fleet_id: 's' }], page: { pages: 1 } }); }
+    useKey('k6');
+    return key === 'k6' ? ok() : { ok: false, status: 401, data: { error_name: 'Invalid Permissions' } };
   };
-  useKey('k4');
-  await openableFleets(60_000);
-  useKey('k5');
-  calls.answer = pages(1);
-  assert.equal((await openableFleets(60_000)).length, 1);
+  useKey('k6');
+  assert.deepEqual((await openableFleets(60_000)).map((f) => f.fleet_id), ['s']);
+  const keys = calls.log.filter(([, a]) => a?.endpointId).map(([, a]) => a.credentialId);
+  assert.deepEqual(keys, ['k6', 'k6'], 'every request stays on the key it started with');
+  useKey('k6');
+  assert.deepEqual((await openableFleets(60_000)).map((f) => f.fleet_id), ['s'], 'k6 cache still says open');
 });
 
 test('watchKeys calls back only when the stored keys changed', async () => {
