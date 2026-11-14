@@ -194,7 +194,7 @@ Append one object to `crates/core/endpoints.json` (same fields as the existing e
 regenerate [[Endpoints]]:
 
 ```sh
-cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md
+cargo run -q -p a2view-core --example gen_docs > A2-View-Vault/API/Endpoints.md
 ```
 
 Path params use `:token` and each one must be declared in `params` with `"in": "path"`.
@@ -249,3 +249,15 @@ never sends anything but GET.
 - Shapes match what `classic` reads: lists are `{ items, page }` (players, bans per player,
   reports, server events, fleet stations), `{ bans }`, `{ roles }`, `{ users }`, `{ events }`,
   `{ signups }`; `event_data` in server events is a JSON string.
+
+## `anonymous_mode` probe (2026-11-13)
+
+Owner holds global `anonymous_mode`; probed with a service key, GET only. No API surface found:
+- 404 Not Found (route does not exist) for `/{v1,v2,v3}/users/:id/{anonymous,anonymous_mode,anon,anon_name,display_name,settings,profile,preferences,permissions}`,
+  `/{v1,v2,v3}/{anonymous,anon,anon_names}`, and fleet-scoped `/anonymous`, `/anon_names`, `/users/:id/anonymous`.
+- User records (`/v2/users/:id`, `/v1/fleets/:f/users/:id`, `/v3/fleets/:f/users`) have no anon field.
+- `state` server events give `players[].playerName`; none contained "anon" and the 8 live players' names
+  all matched their usernames (nobody was known to be anonymous at the time, so not conclusive).
+- No station config or netvars key mentions anon. `/v2/users/me` is read as user id "me" (needs global `user_data:read`).
+- `/v2/stations/:id/server_events?event_type=netvars` answered 500 for some stations.
+Open question: does `playerName` show the anon name for a player in anonymous mode? Test with one anonymous player online.

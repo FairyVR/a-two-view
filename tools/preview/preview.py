@@ -29,7 +29,18 @@ def data():
     for file in sorted((ROOT / "ui").glob("*/pack.json")):
         packs.append({"id": file.parent.name, **json.loads(file.read_text(encoding="utf-8"))})
     registry = json.loads((ROOT / "crates/core/endpoints.json").read_text(encoding="utf-8"))
-    return {"fixtures": fixtures, "packs": packs, "registry": registry}
+    return {"fixtures": fixtures, "packs": packs, "registry": registry, "grants": grants()}
+
+
+def grants():
+    """Commands each window may call, from crates/app/capabilities/*.json ("allow-fleet-logo" -> fleet_logo)."""
+    found = {}
+    for file in sorted((ROOT / "crates/app/capabilities").glob("*.json")):
+        capability = json.loads(file.read_text(encoding="utf-8"))
+        names = [p.removeprefix("allow-").replace("-", "_") for p in capability["permissions"] if p.startswith("allow-")]
+        for window in capability["windows"]:
+            found.setdefault(window, []).extend(names)
+    return found
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -37,20 +48,32 @@ class Handler(SimpleHTTPRequestHandler):
         path, _, query = self.path.partition("?")
         if path == "/__preview/wait":
             # The page's load event waits for this, which holds back a headless screenshot.
-            time.sleep(min(int(query or 0), 20000) / 1000)
+            ms = query or "0"
+            if not (ms.isascii() and ms.isdigit()):
+                return self.send_error(400, "wait takes milliseconds as a whole number")
+            time.sleep(min(int(ms), 20000) / 1000)
             return self.reply(b"", "text/javascript")
         if path == "/__preview/stub.js":
             return self.reply((HERE / "stub.js").read_bytes(), "text/javascript")
         if path == "/__preview/data.json":
             return self.reply(json.dumps(data()).encode(), "application/json")
-        # A symlink inside ui/ must not let the server hand out files from elsewhere.
         file = Path(self.translate_path(path)).resolve()
-        # Folders are refused too: serving one would pick its index file without this check.
-        if not file.is_relative_to(UI) or file.is_dir():
+        if self.refused(file):
             return self.send_error(404)
         if file.suffix == ".html" and file.is_file():
             return self.reply(file.read_bytes().replace(b"<head>", b"<head>" + TAG, 1), "text/html")
         return super().do_GET()
+
+    def do_HEAD(self):
+        if self.refused(Path(self.translate_path(self.path.partition("?")[0])).resolve()):
+            return self.send_error(404)
+        return super().do_HEAD()
+
+    @staticmethod
+    def refused(file):
+        # A symlink inside ui/ must not let the server hand out files from elsewhere.
+        # Folders are refused too: serving one would pick its index file without this check.
+        return not file.is_relative_to(UI) or file.is_dir()
 
     def reply(self, body, kind):
         self.send_response(200)

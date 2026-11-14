@@ -73,5 +73,46 @@
         "timestamp": "2026-11-12T06:00:00"
       }
     ]
+  },
+  "fleet.stations": {
+    "page": {
+      "total_items": 3,
+      "item_count": 3,
+      "page_size": 32,
+      "page": 1,
+      "pages": 1
+    },
+    "items": [
+      {
+        "station_id": "s-1",
+        "station_name": "63D2_Phoebe_Equinox",
+        "region": "eu-central-1",
+        "online": true,
+        "disabled": false,
+        "player_count": 3,
+        "version": "65289",
+        "created": "2026-11-11T18:00:00Z"
+      },
+      {
+        "station_id": "s-2",
+        "station_name": "Old_One",
+        "region": "us-east-1",
+        "online": false,
+        "disabled": false,
+        "player_count": 0,
+        "version": "65000",
+        "created": "2026-11-08T09:30:00"
+      },
+      {
+        "station_id": "s-3",
+        "station_name": "<img src=x onerror=alert(1)>",
+        "region": "us-west-2",
+        "online": true,
+        "disabled": true,
+        "player_count": 4,
+        "version": "65289",
+        "created": "2026-11-11T23:50:00Z"
+      }
+    ]
   }
 }

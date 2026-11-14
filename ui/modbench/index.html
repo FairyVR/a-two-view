@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A-Two-View: Mod Bench</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <strong class="brand">Mod Bench</strong>
+      <select id="fleet" aria-label="Fleet"></select>
+      <nav class="modes" aria-label="Queue">
+        <button id="mode-reports" type="button" aria-pressed="true">Reports <span id="count-reports" class="count"></span></button>
+        <button id="mode-bans" type="button" aria-pressed="false">Bans <span id="count-bans" class="count"></span></button>
+      </nav>
+      <button id="ban-new" class="danger" type="button">Ban a player</button>
+      <span class="grow"></span>
+      <select id="credential" aria-label="API key" hidden></select>
+      <button id="reload" type="button" title="Reload (r)">Reload</button>
+      <button id="settings" type="button">Settings</button>
+    </header>
+    <div class="body">
+      <aside>
+        <input id="filter" type="search" placeholder="Filter by name or reason" aria-label="Filter the queue" />
+        <label id="all-bans-label" class="check" hidden><input id="all-bans" type="checkbox" /> Include expired and revoked</label>
+        <ul id="queue" aria-label="Queue"></ul>
+        <p class="keys">j / k move · b ban · d dismiss · r reload</p>
+      </aside>
+      <main id="case"></main>
+    </div>
+    <p id="announce" class="sr-only" role="status" aria-live="polite"></p>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

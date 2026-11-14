@@ -1,5 +1,5 @@
 /* Classic: the look of the official A2 station dashboard (its "a2-theme", dark mode).
-   Values come from vault/Design/Theme Tokens.md. Colours are "r g b" triplets so they
+   Values come from A2-View-Vault/Design/Theme Tokens.md. Colours are "r g b" triplets so they
    can take an alpha: rgb(var(--primary-500) / .2). */
 :root {
   color-scheme: dark;

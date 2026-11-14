@@ -11,8 +11,8 @@ for agents (Claude subagents, Codex); read it before starting a page group.
   `confirmDialog`, `ago`, `dateTime`, `parseTime`, `rerender`, `refresh`, `prefs`, `list`, `icon`.
 - `ui/classic/main.js` (router; how a page is called), and finished pages as examples:
   `pages/home.js`, `pages/stations.js`, `pages/events.js`.
-- [[Dashboard Reference]], [[Theme Tokens]], `vault/API/API Discovery.md`,
-  `vault/API/Endpoints.md`.
+- [[Dashboard Reference]], [[Theme Tokens]], `A2-View-Vault/API/API Discovery.md`,
+  `A2-View-Vault/API/Endpoints.md`.
 
 ## The source of truth for layout: the official site's public client code
 
@@ -109,7 +109,7 @@ not know), in a box at the bottom of the page. A `MISTAKE` line must never appea
 
 ## Notes to leave
 
-`vault/Design/Pages/<Group>.md`, short: per page, the official layout as read (headings,
+`A2-View-Vault/Design/Pages/<Group>.md`, short: per page, the official layout as read (headings,
 columns, buttons, dialogs, which endpoint feeds what), then "Differences in classic": what
 was left out or changed and why. See [[Events]] for an example.
 

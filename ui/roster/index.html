@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A-Two-View: Roster</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="roster.css" />
+  </head>
+  <body>
+    <header>
+      <strong class="brand">Roster</strong>
+      <select id="fleet" aria-label="Fleet"></select>
+      <span class="grow"></span>
+      <select id="credential" aria-label="API key" hidden></select>
+      <button id="reload" type="button">Reload</button>
+      <button id="settings" type="button">Settings</button>
+    </header>
+    <div class="body">
+      <aside>
+        <button id="find-player" type="button">Set a player's roles</button>
+        <button id="new-role" class="primary" type="button">New role</button>
+        <input id="filter" type="search" placeholder="Filter roles" aria-label="Filter roles" />
+        <ul id="queue" aria-label="Roles"></ul>
+      </aside>
+      <main id="case" aria-live="polite"></main>
+    </div>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

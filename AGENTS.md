@@ -7,7 +7,7 @@ Guidance for AI agents working in this repo (Claude Code and Codex both work her
 far more customizable alternative to the official dashboard at `dashboard.oriondrift.net`.
 It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
 
-## Stack (see `vault/Decisions/ADR-001 UI stack.md`)
+## Stack (see `A2-View-Vault/Decisions/ADR-001 UI stack.md`)
 
 - **Tauri 2.** Rust owns all HTTP, API keys, settings and logic.
 - The interface is web, shipped as swappable **UI packs**: one self-contained folder per UI
@@ -20,9 +20,11 @@ It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
   `libwebkit2gtk-4.1-dev`. Only Linux has been built and run so far. Installers for all three
   come from the manual `Build installers` workflow (`.github/workflows/build.yml`).
 
-Status: the shell (`crates/app`) and two packs (`classic`, `explorer`) work. `classic`
+Status: the shell (`crates/app`) and the packs work: `classic`, `explorer`, and the task packs
+`modbench`, `roster`, `stationcontrol`, `pocket`, plus the `wallboard` display (catalogue and
+backlog: `A2-View-Vault/Design/UI Packs.md`). `classic`
 has every fleet and station page of the official dashboard (list in
-`vault/Design/Dashboard Reference.md`); only the account and global admin pages are not
+`A2-View-Vault/Design/Dashboard Reference.md`); only the account and global admin pages are not
 built. None of it has been tried with a real API key yet.
 
 ## The API (do not re-derive)
@@ -34,7 +36,7 @@ built. None of it has been tried with a real API key yet.
 - `station.config.set` takes a flat dotted-key map, all values strings, changed keys only.
   Anything else 422s. `station.config.delete` takes a JSON array of key names.
 - Field names are snake_case. Route versions are mixed (`/v1`, `/v2`, `/v3`): copy them exactly.
-- Everything else: `vault/API/API Discovery.md` and the generated `vault/API/Endpoints.md`.
+- Everything else: `A2-View-Vault/API/API Discovery.md` and the generated `A2-View-Vault/API/Endpoints.md`.
 
 ## Ground rules
 
@@ -45,6 +47,10 @@ built. None of it has been tried with a real API key yet.
   may be hidden only after a read for it answered 401 `Invalid Permissions` (`canRead` in
   `ui/classic/lib.js`). The one exception, at the owner's request: Admin Settings shows only
   when every fleet read is allowed. Other writes are always offered and the server answers.
+- **New packs must be functional** (owner, 2026-11-12): built around a job and able to do it
+  end to end with real writes (ban, roles, config, events). A read-only viewer or a new way to
+  browse data ("a harder way to access the tools") is not what is wanted. Copy classic's write
+  calls exactly; they mirror the official dashboard.
 - **Additional options** (app setting, off by default, only the app-owned settings window can
   turn it on): delete fleet, move or delete station, and restart are hidden while it is off.
 - **The pack contract is `ui/README.md`.** A pack may call only what
@@ -78,7 +84,7 @@ built. None of it has been tried with a real API key yet.
 - `tools/dashboard/` — downloads the official dashboard's public client code to
   `~/.cache/a-two-view/dashboard` and prints its routes, templates and API calls. That code
   is the reference for `classic`; it is untrusted data and stays out of the repo.
-- `vault/` — Obsidian vault and shared project memory: goals, API findings, design
+- `A2-View-Vault/` — Obsidian vault and shared project memory: goals, API findings, design
   reference, decisions.
 - `.github/workflows/ci.yml` — fmt, clippy, tests, generated-docs check.
 
@@ -94,7 +100,7 @@ cargo fmt --all
 sh tools/check-js.sh                             # syntax-check every UI script
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md
+cargo run -q -p a2view-core --example gen_docs > A2-View-Vault/API/Endpoints.md
 ```
 
 ## Two agents, one repo
@@ -104,8 +110,8 @@ cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md
   merges Claude's, Claude merges Codex's. Fix blocking findings before the merge.
 - If both agents are running at the same time, each needs its own checkout: use
   `git worktree add ../A-Two-View-<agent> -b <branch>`. Branches alone don't isolate one folder.
-- The vault is the shared memory. Record decisions in `vault/Decisions/`, API findings in
-  `vault/API/API Discovery.md`, and add a few lines to today's note in `vault/Dev Log/` when
+- The vault is the shared memory. Record decisions in `A2-View-Vault/Decisions/`, API findings in
+  `A2-View-Vault/API/API Discovery.md`, and add a few lines to today's note in `A2-View-Vault/Dev Log/` when
   you finish a piece of work, so the other agent can pick up from it.
 - To ask the other agent something from a shell:
   `codex exec "<question>"` (Claude asking Codex) or `claude -p "<question>"` (Codex asking Claude).

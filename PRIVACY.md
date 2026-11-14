@@ -10,7 +10,7 @@ account, no analytics and no tracking. The app shows the same account of this in
 | --- | --- | --- |
 | Your API keys | Your system keyring (service `a2view`): Secret Service on Linux, Keychain on macOS, Credential Manager on Windows | To sign requests to Orion Drift. The interface never sees a key; only the app reads it. |
 | Key names and app settings | `credentials.json` and `settings.json` in the app's config folder (Linux: `~/.config/io.github.fairyvr.a2view/`) | So the app remembers your keys' names, your interface and the additional-options switch. No key is in these files. |
-| Interface preferences, and which sections each key could open | The app's web storage (Linux: `~/.local/share/io.github.fairyvr.a2view/`) | Switches, the chosen key and the chosen preset. Section checks are kept for an hour so the app opens faster; Refresh forgets them. |
+| Interface preferences, and which sections each key could open | The app's web storage (Linux: `~/.local/share/io.github.fairyvr.a2view/`) | Switches, the chosen key, the chosen fleet and the chosen preset. Section checks are kept for an hour so the app opens faster; Refresh forgets them. |
 | The official dashboard window's sign-in and cached pages | The same web storage folder | That window works like a browser tab. |
 | Fleet logos and recent API answers | Memory only, until the app closes | Answers are reused for a minute so pages open faster. Never written to disk. |
 

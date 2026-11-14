@@ -1,6 +1,6 @@
 // The config editor shared by the Customization pages (fleet, station, event). It mirrors the
 // official dashboard's config editor component: accordion sections, then "Edit Raw JSON" and
-// the config as JSON. Layout notes: vault/Design/Pages/Config.md.
+// the config as JSON. Layout notes: A2-View-Vault/Design/Pages/Config.md.
 //
 //   configEditor({ type, load, save, remove, netvars, fresh, onsaved, onchange }) → HTMLElement
 //

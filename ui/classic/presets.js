@@ -1,6 +1,6 @@
 // Role presets: which fleet tabs are offered, in what order, and the page a fleet opens on.
 // A preset only changes what is offered: every URL still works, and a tab the key is refused
-// is still hidden by fleetRefused. See vault/Design/Presets.md.
+// is still hidden by fleetRefused. See A2-View-Vault/Design/Presets.md.
 import { prefs } from './lib.js';
 
 export const PRESETS = {

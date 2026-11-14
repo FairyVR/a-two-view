@@ -17,6 +17,34 @@ const KINDS: [&str; 5] = [
     "image/svg+xml",
 ];
 
+/// Hosts (and their subdomains) a logo may come from. Rust fetches what a fleet's config names,
+/// and anyone who can write that config chooses it, so an open list would let them make the app
+/// send requests anywhere, LAN hosts included. Entries are domain names, so IP literals never match.
+// shortcut: the logo is a free-text URL in the official dashboard (no upload, no fixed host), and
+// no real fleet's logo has been seen yet. These are common public image hosts, guessed; the owner
+// chose an allowlist over "any public host" (2026-11-14). Add the hosts real fleets use once
+// fleet.list has been read with a key.
+const LOGO_HOSTS: [&str; 6] = [
+    "oriondrift.net",
+    "i.imgur.com",
+    "cdn.discordapp.com",
+    "media.discordapp.net",
+    "raw.githubusercontent.com",
+    "i.ibb.co",
+];
+
+/// Whether the app may fetch a logo from this address, or follow a redirect to it.
+fn allowed(url: &reqwest::Url) -> bool {
+    url.scheme() == "https"
+        && url.port().is_none()
+        && url.host_str().is_some_and(|host| {
+            LOGO_HOSTS.iter().any(|h| {
+                host.strip_suffix(h)
+                    .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+            })
+        })
+}
+
 /// A failed fetch is tried again after this long, so a host that was briefly down recovers.
 const RETRY_AFTER: Duration = Duration::from_secs(600);
 
@@ -34,17 +62,16 @@ pub struct Logos {
 
 impl Logos {
     pub fn new() -> Self {
-        let client = reqwest::Client::builder()
+        let client = crate::http::builder()
             .timeout(Duration::from_secs(10))
-            // Image hosts redirect to CDNs; no key is ever sent here, but stay on https.
+            // Image hosts redirect to CDNs; no key is ever sent here, but stay on allowed hosts.
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
-                if attempt.url().scheme() == "https" && attempt.previous().len() < 5 {
+                if allowed(attempt.url()) && attempt.previous().len() < 5 {
                     attempt.follow()
                 } else {
                     attempt.stop()
                 }
             }))
-            .user_agent(concat!("a2view/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("HTTP client settings are valid");
         Self {
@@ -54,11 +81,12 @@ impl Logos {
     }
 
     /// Notes the logo address of every fleet in an API answer (fleet.list, fleet.get). A fleet
-    /// answer that carries its config but no https logo forgets the old one.
+    /// answer whose config is an object without an allowed logo forgets the old one; a null
+    /// config (fleet.list without include_config) says nothing about the logo.
     pub fn learn(&self, data: &Value) {
         match data {
             Value::Object(map) => {
-                if let (Some(Value::String(id)), Some(_), Some(config)) = (
+                if let (Some(Value::String(id)), Some(_), Some(Value::Object(config))) = (
                     map.get("fleet_id"),
                     map.get("fleet_name"),
                     map.get("config"),
@@ -66,7 +94,7 @@ impl Logos {
                     let logo = config
                         .get("logo")
                         .and_then(Value::as_str)
-                        .filter(|l| l.starts_with("https://"));
+                        .filter(|l| reqwest::Url::parse(l).is_ok_and(|u| allowed(&u)));
                     let mut entries = self.entries.lock().unwrap();
                     match logo {
                         Some(logo) if entries.get(id).is_some_and(|e| e.address == logo) => {}
@@ -206,10 +234,10 @@ mod tests {
     fn only_fleet_logos_given_over_https_are_learned_and_removed_ones_are_forgotten() {
         let logos = Logos::new();
         logos.learn(&json!({ "items": [
-            { "fleet_id": "a", "fleet_name": "A", "config": { "logo": "https://img.example/a.png" } },
-            { "fleet_id": "b", "fleet_name": "B", "config": { "logo": "http://img.example/b.png" } },
+            { "fleet_id": "a", "fleet_name": "A", "config": { "logo": "https://i.imgur.com/a.png" } },
+            { "fleet_id": "b", "fleet_name": "B", "config": { "logo": "http://i.imgur.com/b.png" } },
             // A station's config also has a logo, but it is not the fleet's.
-            { "fleet_id": "c", "station_id": "s", "config": { "logo": "https://img.example/c.png" } },
+            { "fleet_id": "c", "station_id": "s", "config": { "logo": "https://i.imgur.com/c.png" } },
         ]}));
         let address = |id: &str| {
             logos
@@ -219,10 +247,41 @@ mod tests {
                 .get(id)
                 .map(|e| e.address.clone())
         };
-        assert_eq!(address("a").as_deref(), Some("https://img.example/a.png"));
+        assert_eq!(address("a").as_deref(), Some("https://i.imgur.com/a.png"));
         assert!(address("b").is_none() && address("c").is_none());
+        // fleet.list without include_config answers config: null; that keeps the logo.
         logos.learn(&json!({ "fleet_id": "a", "fleet_name": "A", "config": null }));
+        assert_eq!(address("a").as_deref(), Some("https://i.imgur.com/a.png"));
+        logos.learn(&json!({ "fleet_id": "a", "fleet_name": "A", "config": {} }));
         assert!(address("a").is_none());
+    }
+
+    /// A pack that can write fleet config chooses the logo address, so only listed hosts count.
+    #[test]
+    fn logos_come_only_from_allowed_hosts() {
+        let ok = |s: &str| allowed(&s.parse().unwrap());
+        assert!(ok("https://i.imgur.com/a.png"));
+        assert!(ok("https://cdn.oriondrift.net/a.png"));
+        for refused in [
+            "https://127.0.0.1/a.png",
+            "https://10.0.0.1/a.png",
+            "https://[::1]/a.png",
+            "https://localhost/a.png",
+            "https://evil.example/?d=secret",
+            "https://notoriondrift.net/a.png",
+            "https://i.imgur.com.evil.example/a.png",
+            "https://i.imgur.com:8443/a.png",
+            "http://i.imgur.com/a.png",
+        ] {
+            assert!(!ok(refused), "{refused}");
+        }
+        let logos = Logos::new();
+        for host in ["127.0.0.1", "10.0.0.1", "evil.example"] {
+            let logo = format!("https://{host}/a.png");
+            logos
+                .learn(&json!({ "fleet_id": host, "fleet_name": "X", "config": { "logo": logo } }));
+            assert!(!logos.entries.lock().unwrap().contains_key(host), "{host}");
+        }
     }
 
     #[test]
@@ -234,6 +293,69 @@ mod tests {
             b"\xef\xbb\xbf  <?xml version=\"1.0\"?><svg></svg>"
         ));
         assert!(!looks_like("image/svg+xml", b"just text"));
+    }
+
+    #[test]
+    fn every_kind_checks_its_magic_bytes() {
+        assert!(looks_like("image/jpeg", b"\xff\xd8\xff\xe0"));
+        assert!(!looks_like("image/jpeg", b"\xff\xd8"));
+        assert!(looks_like("image/gif", b"GIF89a.."));
+        assert!(!looks_like("image/gif", b"GIF90a.."));
+        assert!(looks_like("image/webp", b"RIFF\0\0\0\0WEBPVP8 "));
+        assert!(!looks_like("image/webp", b"RIFF\0\0\0\0WAVEfmt "));
+        assert!(!looks_like("image/svg+xml", b"<html><body>"));
+        assert!(!looks_like("text/html", b"<svg>"));
+    }
+
+    #[tokio::test]
+    async fn unknown_fleets_get_no_logo_and_fetched_ones_are_kept() {
+        let logos = Logos::new();
+        assert_eq!(logos.get("nobody").await, None);
+
+        // learn() only takes https addresses; the test server is http, so set the entry directly.
+        let address = serve_once("content-type: image/gif\r\n", b"GIF89a").await;
+        logos.entries.lock().unwrap().insert(
+            "f".into(),
+            Entry {
+                address,
+                image: None,
+                failed_at: None,
+            },
+        );
+        let first = logos.get("f").await;
+        assert_eq!(first.as_deref(), Some("data:image/gif;base64,R0lGODlh"));
+        // The server answered once and is gone: this comes from the cache.
+        assert_eq!(logos.get("f").await, first);
+    }
+
+    #[tokio::test]
+    async fn a_failed_fetch_is_remembered_and_a_new_address_resets_it() {
+        let logos = Logos::new();
+        let address = serve_once("content-type: text/html\r\n", b"<html>").await;
+        logos.entries.lock().unwrap().insert(
+            "f".into(),
+            Entry {
+                address,
+                image: None,
+                failed_at: None,
+            },
+        );
+        assert_eq!(logos.get("f").await, None);
+        assert!(logos.entries.lock().unwrap()["f"].failed_at.is_some());
+
+        logos.learn(&json!({ "fleet_id": "f", "fleet_name": "F", "config": { "logo": "https://i.imgur.com/new.png" } }));
+        let entries = logos.entries.lock().unwrap();
+        assert_eq!(entries["f"].address, "https://i.imgur.com/new.png");
+        assert!(entries["f"].failed_at.is_none() && entries["f"].image.is_none());
+    }
+
+    #[tokio::test]
+    async fn oversized_images_are_refused() {
+        let client = reqwest::Client::new();
+        let mut big = b"\x89PNG\r\n\x1a\n".to_vec();
+        big.resize(MAX_BYTES + 1, 0);
+        let address = serve_once("content-type: image/png\r\n", big.leak()).await;
+        assert_eq!(fetch(&client, &address).await, None);
     }
 
     async fn serve_once(head: &'static str, body: &'static [u8]) -> String {

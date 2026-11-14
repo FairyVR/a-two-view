@@ -5,8 +5,8 @@ customizable alternative to the official dashboard. Successor to
 [fleetview](https://github.com/FairyVR/fleetview).
 
 > **Status: early.** The window, key storage, API calls and UI switching work. The default
-> UI has the official dashboard's look, the fleet picker and the stations table; the other
-> pages are not built yet.
+> UI has every fleet and station page of the official dashboard; only the account and global
+> admin pages are not built. None of it has been tried with a real API key yet.
 
 ## How it works
 
@@ -23,8 +23,10 @@ customizable alternative to the official dashboard. Successor to
 | --- | --- |
 | `crates/core` | Endpoint registry and URL building (no UI, no network) |
 | `crates/app` | The Tauri desktop shell: window, commands, HTTP, key storage |
-| `ui/` | UI packs (`classic`, `explorer`). See [`ui/README.md`](ui/README.md) to make one |
-| `vault/` | Obsidian vault: goals, API findings, design reference, decisions |
+| `ui/` | UI packs: `classic` (the default), `explorer`, `modbench`, `roster`, `stationcontrol`, `pocket`, `wallboard`. See [`ui/README.md`](ui/README.md) to make one |
+| `tools/preview` | Serves any pack to a browser with fake data, no app build or key needed |
+| `tools/dashboard` | Saves and reads the official dashboard's public code, the reference for `classic` |
+| `A2-View-Vault/` | Obsidian vault: goals, API findings, design reference, decisions |
 | `AGENTS.md` | Rules for AI agents working on the repo |
 
 ## Developing
@@ -38,18 +40,22 @@ sudo apt install libwebkit2gtk-4.1-dev
 Then:
 
 ```sh
-cargo run -p a2view      # launch the app
+cargo run -p a2view                             # launch the app
+python3 tools/preview/preview.py                # or try a pack in a browser with fake data
 cargo test
+node --test ui/tests/*.test.mjs
+python3 -I -m unittest discover -s tools/tests
+sh tools/check-js.sh                            # syntax-check every UI script
 cargo clippy --all-targets -- -D warnings
-cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md   # after editing endpoints.json
+cargo run -q -p a2view-core --example gen_docs > A2-View-Vault/API/Endpoints.md   # after editing endpoints.json
 ```
 
-Open `vault/` in Obsidian ("Open folder as vault") for the project notes. Start at `Home`.
+Open `A2-View-Vault/` in Obsidian ("Open folder as vault") for the project notes. Start at `Home`.
 
 ## The API
 
 Base URL `https://api.oriondrift.net`, auth header `x-api-key: <key>` (not `Authorization:
-Bearer`). Details and gotchas are in [`vault/API/API Discovery.md`](vault/API/API%20Discovery.md).
+Bearer`). Details and gotchas are in [`A2-View-Vault/API/API Discovery.md`](A2-View-Vault/API/API%20Discovery.md).
 
 Never commit an API key.
 

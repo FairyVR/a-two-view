@@ -1,0 +1,5 @@
+{
+  "name": "Station Control",
+  "description": "Run stations: status, restart, announcement, space locks, and every setting with typed inputs and one Save.",
+  "contract": 1
+}

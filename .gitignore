@@ -9,13 +9,23 @@ secrets/
 od-key.txt
 
 # Obsidian per-machine state
-vault/.obsidian/workspace*.json
-vault/.obsidian/graph.json
-vault/.obsidian/cache
-vault/.trash/
+A2-View-Vault/.obsidian/workspace*.json
+A2-View-Vault/.obsidian/graph.json
+A2-View-Vault/.obsidian/cache
+A2-View-Vault/.trash/
 
 .claude/
 
 # Tauri build output (generated ACL schemas)
 crates/app/gen/
 __pycache__/
+
+# Ruflo local secrets and runtime data
+.env.local
+.env.*.local
+# Everything ruflo writes at run time (databases, pid, metrics, sessions, machine paths);
+# its init-time config stays visible.
+.swarm/
+.claude-flow/*
+!.claude-flow/config.yaml
+!.claude-flow/CAPABILITIES.md

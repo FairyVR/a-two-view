@@ -25,8 +25,8 @@ const IDS: [(&str, &str); 7] = [
 ];
 
 /// Query values that make an answer include the parts the pages read.
-fn extra_query(id: &str) -> &'static [(&'static str, &'static str)] {
-    match id {
+fn extra_query(id: &str) -> BTreeMap<String, String> {
+    let pairs: &[(&str, &str)] = match id {
         "fleet.list" => &[
             ("include_stations", "true"),
             ("include_config", "true"),
@@ -41,7 +41,11 @@ fn extra_query(id: &str) -> &'static [(&'static str, &'static str)] {
         "reports.list" | "reports.byUser" | "reports.againstUser" => &[("limit", "5")],
         "user.list" => &[("page_size", "2")],
         _ => &[],
-    }
+    };
+    pairs
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
 }
 
 /// Field names and value types of an answer, without its values. Lists show their first item.
@@ -113,10 +117,7 @@ async fn live_get_routes() {
     let fleet_get = a2view_core::find("fleet.get").unwrap();
     let (mut tried, mut chosen) = (0, None::<Value>);
     'pages: for page in 1..=20 {
-        let mut args: BTreeMap<String, String> = extra_query("fleet.list")
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect();
+        let mut args = extra_query("fleet.list");
         args.insert("page_size".into(), "64".into());
         args.insert("page".into(), page.to_string());
         let listed = get(&client, list, &key, &args).await.unwrap();
@@ -177,10 +178,7 @@ async fn live_get_routes() {
                 later.push((endpoint, missing.to_string()));
                 continue;
             }
-            let mut args: BTreeMap<String, String> = extra_query(&endpoint.id)
-                .iter()
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .collect();
+            let mut args = extra_query(&endpoint.id);
             for name in needs {
                 // Leaderboard challenges live under the pseudo-fleet "global".
                 let value = if endpoint.id.starts_with("challenges.") && name == "fleetId" {
@@ -220,4 +218,43 @@ async fn live_get_routes() {
     let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/live-shapes.json");
     std::fs::write(&out, serde_json::to_string_pretty(&shapes).unwrap()).unwrap();
     println!("shapes written to {}", out.display());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The output file must hold no values: only field names and types.
+    #[test]
+    fn shape_keeps_names_and_types_but_no_values() {
+        let answer = json!({
+            "items": [{ "player_name": "Someone", "level": 3, "banned": false, "note": null }, {}],
+            "empty": [],
+        });
+        assert_eq!(
+            shape(&answer, 0),
+            json!({
+                "items": [{ "player_name": "string", "level": "number", "banned": "bool", "note": "null" }],
+                "empty": [],
+            })
+        );
+        let deep = json!([[[[[[[{ "a": 1 }]]]]]]]);
+        assert!(!shape(&deep, 0).to_string().contains("\"a\""));
+    }
+
+    #[test]
+    fn collect_ids_keeps_the_first_string_id_of_each_kind() {
+        let mut ids = BTreeMap::new();
+        collect_ids(
+            &json!({
+                "fleet_id": "f1",
+                "stations": [{ "station_id": "s1", "fleet_id": "f2" }, { "station_id": "s2" }],
+                "role_id": 7,
+            }),
+            &mut ids,
+        );
+        assert_eq!(ids.get("fleetId").map(String::as_str), Some("f1"));
+        assert_eq!(ids.get("stationId").map(String::as_str), Some("s1"));
+        assert!(!ids.contains_key("roleId"), "numbers are not ids");
+    }
 }

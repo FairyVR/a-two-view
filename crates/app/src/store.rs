@@ -98,26 +98,44 @@ pub fn add_credential(index: &Path, label: &str, key: &str) -> Result<Credential
         label: label.into(),
     };
 
-    keyring_entry(&credential.id)?
+    let entry = keyring_entry(&credential.id)?;
+    entry
         .set_password(key)
         .map_err(|e| format!("system keyring: {e}"))?;
     credentials.push(credential.clone());
-    write(index, &credentials)?;
+    if let Err(e) = write(index, &credentials) {
+        // Nothing points at the secret, so it could never be removed from the app: take it back.
+        return Err(match entry.delete_credential() {
+            Ok(()) => e,
+            Err(k) => format!("{e} (the key also stays in the system keyring: {k})"),
+        });
+    }
     Ok(credential)
 }
 
 pub fn remove_credential(index: &Path, id: &str) -> Result<(), String> {
     let _one_at_a_time = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut credentials: Vec<Credential> = read(index)?;
+    let credentials: Vec<Credential> = read(index)?;
     if !credentials.iter().any(|c| c.id == id) {
         return Err(format!("unknown key id {id:?}"));
     }
-    match keyring_entry(id)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => {}
-        Err(e) => return Err(format!("system keyring: {e}")),
+    let entry = keyring_entry(id)?;
+    // Index first: it must never name a secret that is gone. If the keyring then fails, put the
+    // entry back so the user still sees the key and can try again.
+    let kept: Vec<Credential> = credentials.iter().filter(|c| c.id != id).cloned().collect();
+    write(index, &kept)?;
+    match entry.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => {
+            let restored = write(index, &credentials).err();
+            Err(match restored {
+                None => format!("system keyring: {e}"),
+                Some(w) => {
+                    format!("system keyring: {e} (and the key list could not be restored: {w})")
+                }
+            })
+        }
     }
-    credentials.retain(|c| c.id != id);
-    write(index, &credentials)
 }
 
 /// The key for `id`, or for the first stored credential when `id` is `None`. The id must be
@@ -189,6 +207,65 @@ mod tests {
         assert!(remove_credential(&index, "nope").is_err());
         assert!(secret_for(&index, None).is_err());
         assert!(!index.exists());
+    }
+
+    #[test]
+    fn more_key_shapes() {
+        let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl";
+        assert_eq!(validate_key(jwt), Ok(jwt));
+        for bad in [
+            ".aaa.bbb",
+            "aaa.bbb.",
+            "aaa.bbb.ccc=",
+            "aaa.bbb.c+c",
+            "aaa.bbb.ccé",
+        ] {
+            assert!(validate_key(bad).is_err(), "{bad:?} should be rejected");
+        }
+    }
+
+    /// Packs read these through settings_get and credentials_list, so the names are a contract,
+    /// and a credential must never carry more than its id and label.
+    #[test]
+    fn what_packs_see_is_camel_case_and_holds_no_secret() {
+        let settings = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(
+            settings,
+            serde_json::json!({ "uiPack": "classic", "additionalOptions": false })
+        );
+        let credential = Credential {
+            id: "1a".into(),
+            label: "Main".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&credential).unwrap(),
+            serde_json::json!({ "id": "1a", "label": "Main" })
+        );
+    }
+
+    #[test]
+    fn unknown_ids_and_bad_labels_are_refused_without_the_keyring() {
+        let index = temp_file("unknown");
+        let stored = vec![Credential {
+            id: "1a".into(),
+            label: "Main".into(),
+        }];
+        write(&index, &stored).unwrap();
+        assert!(
+            !index.with_extension("tmp").exists(),
+            "temp file left behind"
+        );
+
+        let error = secret_for(&index, Some("2b")).unwrap_err();
+        assert!(error.contains("unknown key id"), "{error}");
+        assert!(remove_credential(&index, "2b").is_err());
+        assert!(add_credential(&index, &"x".repeat(65), "aaa.bbb.ccc").is_err());
+        assert_eq!(read::<Vec<Credential>>(&index).unwrap(), stored);
+
+        // A corrupt index is an error, never read as "no keys".
+        std::fs::write(&index, r#"{ "id": "1a" }"#).unwrap();
+        assert!(read::<Vec<Credential>>(&index).is_err());
+        assert!(secret_for(&index, None).is_err());
     }
 
     /// Needs a desktop session with a keyring, so it is skipped in CI:

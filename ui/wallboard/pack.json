@@ -1,0 +1,5 @@
+{
+  "name": "Wallboard",
+  "description": "Big-screen live view of every fleet's stations and players. Read-only, refreshes itself.",
+  "contract": 1
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A-Two-View: Wallboard</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="totals">
+        <div><strong id="players">–</strong><span>players online</span></div>
+        <div><strong id="stations">–</strong><span>stations up</span></div>
+        <div><strong id="fleets">–</strong><span>fleets</span></div>
+      </div>
+      <div class="side">
+        <time id="clock"></time>
+        <p id="next" class="muted" role="status"></p>
+        <nav aria-label="App">
+          <select id="credential" aria-label="API key" hidden></select>
+          <label class="check"><input id="all" type="checkbox" /> All public fleets</label>
+          <button id="refresh" type="button">Refresh</button>
+          <button id="settings" type="button">Settings</button>
+        </nav>
+      </div>
+    </header>
+    <main id="board" aria-live="polite"></main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
