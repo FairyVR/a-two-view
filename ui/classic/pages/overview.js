@@ -9,7 +9,7 @@ export default function overview({ fleetId, fleet }) {
   if (hex.test(fleet.config?.primary_color ?? '')) name.style.setProperty('--from', fleet.config.primary_color);
   if (hex.test(fleet.config?.secondary_color ?? '')) name.style.setProperty('--to', fleet.config.secondary_color);
   show(
-    fleetLogo(fleetId, 'fleet-logo-large'),
+    fleetLogo(fleetId, 'fleet-logo-large', fleet.config?.logo),
     h('h2', { class: 'h2', text: 'Welcome to ' }, name, ' Fleet!'),
     h('p', { class: 'toolbar' }, h('span', {}, 'Status: ', statusChip(online ? 'ok' : 'bad', online ? 'Online' : 'Offline', online ? 'Online' : 'Offline')), refreshButton()),
     h('h3', { class: 'h3', text: 'Fleet Config:' }),

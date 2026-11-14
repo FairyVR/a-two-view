@@ -83,19 +83,29 @@ export async function allFleets(key = credentialId) {
   }
   return fleets;
 }
-// `maxAgeMs` reuses this key's fleet.get answers for that long, so a page refreshing on a
-// timer does not call fleet.get for every public fleet each time. Fleets not asked about yet
-// are always asked: only a 401 "Invalid Permissions" hides one.
+// Runs `work` on each item, at most `limit` at once; the answers keep the items' order.
+export async function pool(items, limit, work) {
+  const answers = new Array(items.length);
+  let next = 0;
+  const worker = async () => { while (next < items.length) { const index = next++; answers[index] = await work(items[index]); } };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return answers;
+}
+
+// `maxAgeMs` reuses this key's fleet.get answers for that long, so starting a pack or opening
+// a fleet list again does not call fleet.get for every public fleet each time. Fleets not
+// asked about yet are always asked: only a 401 "Invalid Permissions" hides one.
+const ACCESS_MS = 5 * 60_000;
 const access = new Map(); // credentialId → { at, open: Map(fleetId → may open) }
-export async function openableFleets(maxAgeMs = 0) {
+export async function openableFleets(maxAgeMs = ACCESS_MS) {
   const key = credentialId;
   const fleets = await allFleets(key);
   const cached = access.get(key);
   const known = cached && Date.now() - cached.at < maxAgeMs ? cached : { at: Date.now(), open: new Map() };
   const open = new Map(known.open);
   const ask = fleets.filter((fleet) => !open.has(fleet.fleet_id));
-  const answers = await Promise.all(ask.map((fleet) => api('fleet.get', { fleetId: fleet.fleet_id }, undefined, key)
-    .then(() => true, (err) => !err.refused)));
+  const answers = await pool(ask, 8, (fleet) => api('fleet.get', { fleetId: fleet.fleet_id }, undefined, key)
+    .then(() => true, (err) => !err.refused));
   ask.forEach((fleet, index) => open.set(fleet.fleet_id, answers[index]));
   access.set(key, { at: known.at, open }); // every answer above came from `key`
   return fleets.filter((fleet) => open.get(fleet.fleet_id));
@@ -118,6 +128,15 @@ export function ago(iso) {
 // A station's state, as the official dashboard words it.
 export const stationState = (station) => (!station.online ? ['offline', 'Offline']
   : station.disabled ? ['hidden', 'Online, not visible in-game'] : ['online', 'Online']);
+
+// The official dashboard restarts a station by setting config.manualResetTrigger to a new
+// number, 1-1000 as text. Never the current one: an unchanged value restarts nothing.
+export function restartValue(current) {
+  const now = Number(current);
+  const known = current != null && current !== '' && Number.isInteger(now) && now >= 1 && now <= 1000;
+  const pick = 1 + Math.floor(Math.random() * (known ? 999 : 1000));
+  return String(known && pick >= now ? pick + 1 : pick);
+}
 
 export const openSettings = () => invoke('settings_open');
 export const manageKeys = () => invoke('credentials_manage');
@@ -146,16 +165,26 @@ export function confirmBox(title, text, label = 'Confirm', danger = true, word =
   });
 }
 
-// A short message in the corner: what a write did, or why it failed.
+// A short message in the corner: what a write did, or why it failed. Failures stay until
+// dismissed and are read out at once (role=alert); successes go after 4 s.
+let regions = null; // { ok, bad }: live regions must exist before a message lands in them
 export function toast(text, kind = 'ok') {
-  let host = document.getElementById('toasts');
-  if (!host) {
-    host = h('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' });
-    document.body.append(host);
+  if (!regions) {
+    let host = document.getElementById('toasts');
+    if (!host) {
+      host = h('div', { id: 'toasts' });
+      document.body.append(host);
+    }
+    regions = { ok: h('div', { role: 'status', 'aria-live': 'polite' }), bad: h('div', { role: 'alert' }) };
+    // Through the CSSOM: the content security policy blocks style attributes.
+    for (const node of Object.values(regions)) if (node.style) Object.assign(node.style, { display: 'grid', gap: '.5rem' });
+    host.append(regions.ok, regions.bad);
   }
-  const node = h('div', { class: `toast ${kind}`, text });
-  host.append(node);
-  setTimeout(() => node.remove(), kind === 'bad' ? 8000 : 4000);
+  const bad = kind === 'bad';
+  const node = h('div', { class: `toast ${kind}` }, text);
+  if (bad) node.append(' ', h('button', { type: 'button', class: 'toast-close', 'aria-label': 'Dismiss', title: 'Dismiss', text: '×', onclick: () => node.remove() }));
+  else setTimeout(() => node.remove(), 4000);
+  regions[bad ? 'bad' : 'ok'].append(node);
 }
 
 // Runs a write with its button disabled; reports the outcome as a toast. Returns the answer,
