@@ -116,25 +116,48 @@ fn registry_list() -> &'static [a2view_core::Endpoint] {
     a2view_core::registry()
 }
 
+/// The config key the official dashboard sets to restart a station.
+const RESTART_KEY: &str = "config.manualResetTrigger";
+
 /// Calls Rust refuses whatever the pack asks, checked before any key is read.
 /// `apiKeys.*` would hand a pack a raw key. The rest are the additional options
 /// (delete fleet, delete or move station, restart), which only the settings window turns on.
+/// `additional_options` is asked only for those, so ordinary calls do not read the settings file.
 fn refused(
     endpoint_id: &str,
     body: Option<&Value>,
-    additional_options: bool,
+    additional_options: impl FnOnce() -> bool,
 ) -> Result<(), String> {
     if endpoint_id.starts_with("apiKeys.") {
         return Err("API keys are managed in the app's key window, not by UI packs.".into());
     }
     let has = |path: &str| body.is_some_and(|b| has_path(b, path));
+    // The delete routes take a JSON array of key names.
+    let names_restart = || {
+        body.and_then(Value::as_array).is_some_and(|keys| {
+            keys.iter().any(|k| {
+                k.as_str()
+                    .is_some_and(|k| k.eq_ignore_ascii_case(RESTART_KEY))
+            })
+        })
+    };
     let risky = match endpoint_id {
         "fleet.delete" | "station.delete" => true,
         "station.update" => has("fleet_id"), // a move to another fleet
-        "station.config.set" => has("config.manualResetTrigger"), // the official restart
+        // The official restart sets RESTART_KEY on the station. Fleet and event config reach the
+        // station too, so they are locked the same way, as are event bodies that could carry config.
+        "station.config.set"
+        | "fleet.config.set"
+        | "fleetEvents.config.set"
+        | "fleetEvents.create"
+        | "fleetEvents.update" => has(RESTART_KEY),
+        // Defensive: deleting the key is not known to restart anything, but it touches the trigger.
+        "station.config.delete" | "fleet.config.delete" | "fleetEvents.config.delete" => {
+            names_restart()
+        }
         _ => false,
     };
-    if risky && !additional_options {
+    if risky && !additional_options() {
         return Err("Turn on the additional options in Settings to do this.".into());
     }
     Ok(())
@@ -189,11 +212,10 @@ async fn endpoint_call<R: Runtime>(
 ) -> Result<http::CallResult, String> {
     let endpoint = a2view_core::find(&endpoint_id)
         .ok_or_else(|| format!("unknown endpoint {endpoint_id:?}"))?;
-    refused(
-        &endpoint_id,
-        body.as_ref(),
-        load_settings(&app).additional_options,
-    )?;
+    // Read fresh on every risky call, so turning the options off takes effect at once.
+    refused(&endpoint_id, body.as_ref(), || {
+        load_settings(&app).additional_options
+    })?;
     let args = text_params(params.unwrap_or_default())?;
 
     let key = if endpoint.requires_auth {
@@ -664,7 +686,7 @@ mod tests {
                 matches!(&result, Err(e) if e.contains("key window")),
                 "{id}: {result:?}"
             );
-            assert!(refused(id, None, true).is_err(), "{id}");
+            assert!(refused(id, None, || true).is_err(), "{id}");
         }
     }
 
@@ -682,29 +704,57 @@ mod tests {
         let move_upper = json!({ "FLEET_ID": "f2" });
         let restart_lower = json!({ "config.manualresettrigger": "42" });
         let restart_nested = json!({ "Config": { "ManualResetTrigger": "42" } });
+        let event_nested = json!({ "title": "T", "config": { "manualResetTrigger": "1" } });
+        let delete_restart = json!(["config.motd", "CONFIG.manualResetTrigger"]);
         let risky = risky.into_iter().chain([
             ("station.update", Some(&move_upper)),
             ("station.config.set", Some(&restart_lower)),
             ("station.config.set", Some(&restart_nested)),
+            ("fleet.config.set", Some(&restart)),
+            ("fleet.config.set", Some(&restart_nested)),
+            ("fleetEvents.config.set", Some(&restart_lower)),
+            ("fleetEvents.create", Some(&event_nested)),
+            ("fleetEvents.create", Some(&restart)),
+            ("fleetEvents.update", Some(&event_nested)),
+            ("station.config.delete", Some(&delete_restart)),
+            ("fleet.config.delete", Some(&delete_restart)),
+            ("fleetEvents.config.delete", Some(&delete_restart)),
         ]);
         for (id, body) in risky {
             assert!(
-                refused(id, body, false).is_err(),
+                refused(id, body, || false).is_err(),
                 "{id} {body:?} with options off"
             );
             assert!(
-                refused(id, body, true).is_ok(),
+                refused(id, body, || true).is_ok(),
                 "{id} {body:?} with options on"
             );
         }
         let rename = json!({ "station_name": "New" });
         let config = json!({ "config.motd": "hi", "config": { "manualResetTriggerX": "1" } });
+        let event = json!({ "title": "T", "station_id": "s1" });
+        let delete =
+            json!(["config.motd", "manualResetTrigger", { "k": "config.manualResetTrigger" }]);
         for (id, body) in [
             ("station.update", Some(&rename)),
             ("station.config.set", Some(&config)),
+            ("fleet.config.set", Some(&config)),
+            ("fleetEvents.config.set", Some(&config)),
+            ("fleetEvents.create", Some(&json!({}))),
+            ("fleetEvents.update", Some(&event)),
+            ("station.config.delete", Some(&delete)),
+            ("fleet.config.delete", Some(&delete)),
+            ("fleetEvents.config.delete", Some(&delete)),
             ("fleet.get", None),
         ] {
-            assert!(refused(id, body, false).is_ok(), "{id} with options off");
+            let asked = std::cell::Cell::new(false);
+            let off = || {
+                asked.set(true);
+                false
+            };
+            assert!(refused(id, body, off).is_ok(), "{id} with options off");
+            // Ordinary calls must not read the settings file.
+            assert!(!asked.get(), "{id} read the settings");
         }
     }
 
