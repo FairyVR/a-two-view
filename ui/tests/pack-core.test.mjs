@@ -3,7 +3,7 @@ import { calls, reset } from './stub.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { allFleets, api, credentialId, list, loadKeys, message, openableFleets, prefs, stationState, useKey, watchKeys } from '../modbench/core.js';
+import { allFleets, api, credentialId, list, loadKeys, message, openableFleets, pool, prefs, stationState, useKey, watchKeys } from '../modbench/core.js';
 
 const ok = (data = {}) => ({ ok: true, status: 200, data });
 beforeEach(reset);
@@ -95,8 +95,7 @@ test('allFleets pages through to the last page, past 20', async () => {
   assert.equal((await allFleets()).length, 25);
 });
 
-test('allFleets stops at its hard limit with a message when pages never end', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] }); // the toast's removal timer
+test('allFleets stops at its hard limit with a message when pages never end', async () => {
   calls.answer = pages(Infinity);
   assert.equal((await allFleets()).length, 1000);
 });
@@ -109,7 +108,7 @@ test('openableFleets reuses a key\'s access answer within maxAgeMs, per key', as
   await openableFleets(60_000);
   await openableFleets(60_000);
   assert.equal(fleetGets(), 1);
-  await openableFleets(); // no maxAge: ask again
+  await openableFleets(0); // no maxAge: ask again
   assert.equal(fleetGets(), 2);
   useKey('k2');
   await openableFleets(60_000);
@@ -158,4 +157,52 @@ test('watchKeys calls back only when the stored keys changed', async () => {
     await fire();
     assert.equal(changed, 1);
   } finally { window.addEventListener = saved; }
+});
+
+test('openableFleets reuses answers for 5 minutes by default', async () => {
+  calls.answer = pages(1);
+  useKey('k8');
+  await openableFleets();
+  await openableFleets();
+  assert.equal(calls.log.filter(([, a]) => a?.endpointId === 'fleet.get').length, 1);
+});
+
+test('pool keeps order and never runs more than its limit at once', async () => {
+  let running = 0;
+  let most = 0;
+  const answers = await pool([5, 1, 4, 2, 3, 0, 6], 3, async (n) => {
+    running += 1;
+    most = Math.max(most, running);
+    await new Promise((resolve) => setTimeout(resolve, n));
+    running -= 1;
+    return n * 10;
+  });
+  assert.deepEqual(answers, [50, 10, 40, 20, 30, 0, 60]);
+  assert.equal(most, 3);
+  assert.deepEqual(await pool([], 8, async () => 1), []);
+});
+
+test('toast puts failures in an alert region with a dismiss button, and successes in a status one', async () => {
+  const { toast } = await import('../modbench/core.js?toast'); // a fresh copy: the regions are made on first use
+  const made = [];
+  const saved = document.createElement;
+  document.createElement = (tag) => {
+    const node = { tagName: tag, attrs: {}, children: [], className: '', textContent: '', listeners: {},
+      setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(k, fn) { this.listeners[k] = fn; },
+      append(...nodes) { this.children.push(...nodes); }, remove() { this.removed = true; } };
+    made.push(node);
+    return node;
+  };
+  try {
+    toast('Saved.');
+    toast('Nope.', 'bad');
+  } finally { document.createElement = saved; }
+  const status = made.find((n) => n.attrs.role === 'status');
+  const alert = made.find((n) => n.attrs.role === 'alert');
+  assert.equal(status.children[0].className, 'toast ok');
+  const bad = alert.children[0];
+  assert.equal(bad.className, 'toast bad');
+  const close = bad.children.find((n) => n.tagName === 'button');
+  close.listeners.click();
+  assert.equal(bad.removed, true);
 });
