@@ -1,0 +1,14 @@
+/* Desks: the landing pages of role presets (presets.js). Panels in a grid, classic tokens. */
+.desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
+.desk-grid, .desk-panel, .desk-panel > * { min-width: 0; } /* let wide tables scroll inside their panel */
+.desk-panel { align-content: start; }
+.desk-panel > header { gap: .5rem 1rem; }
+.desk-panel .people-search { margin: 0; max-width: none; }
+.desk-results { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.desk-results a { color: rgb(var(--primary-500)); }
+.desk-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.desk-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .75rem; padding: .5rem 0; border-top: 1px solid rgb(var(--surface-500) / .5); }
+.desk-list li:first-child { border-top: 0; }
+.desk-list a { overflow-wrap: anywhere; font-weight: 700; }
+.desk-list a:hover { text-decoration: underline; }
+@media (max-width: 900px) { .desk-grid { grid-template-columns: minmax(0, 1fr); } }
