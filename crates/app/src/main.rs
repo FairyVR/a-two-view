@@ -409,7 +409,8 @@ mod tests {
 
     fn app() -> App<MockRuntime> {
         builder(mock_builder())
-            .build(tauri::generate_context!())
+            // test = true: main() already embeds the macOS Info.plist; a second copy will not link.
+            .build(tauri::generate_context!(test = true))
             .unwrap()
     }
 
