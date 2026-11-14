@@ -75,11 +75,12 @@ pub async fn call(
             ));
         }
     }
-    let text = String::from_utf8_lossy(&bytes).into_owned();
+    let data = serde_json::from_slice(&bytes)
+        .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()));
     Ok(CallResult {
         ok: status.is_success(),
         status: status.as_u16(),
-        data: serde_json::from_str(&text).unwrap_or(Value::String(text)),
+        data,
         duration_ms: started.elapsed().as_millis() as u64,
     })
 }
