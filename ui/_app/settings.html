@@ -78,6 +78,16 @@
     </section>
 
     <p id="status" role="status"></p>
+
+    <dialog id="reload" aria-labelledby="reload-text">
+      <form method="dialog">
+        <p id="reload-text">The main window will reload. Unsaved edits there will be lost.</p>
+        <div class="row">
+          <button value="cancel" autofocus>Cancel</button>
+          <button value="ok" type="submit">Reload</button>
+        </div>
+      </form>
+    </dialog>
     <script src="settings.js"></script>
   </body>
 </html>
