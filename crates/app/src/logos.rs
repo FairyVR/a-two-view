@@ -130,16 +130,19 @@ impl Logos {
 
     /// The fleet's logo as a data: URL, or None if the API named none or it could not be fetched.
     pub async fn get(&self, fleet_id: &str) -> Option<String> {
-        let fetching = self.entries.lock().unwrap().get(fleet_id)?.fetching.clone();
-        // Waits for a fetch already under way, then finds its answer in the cache below.
-        let _fetching = fetching.lock().await;
-        let address = {
+        let (address, _fetching) = loop {
+            let fetching = self.entries.lock().unwrap().get(fleet_id)?.fetching.clone();
+            // Waits for a fetch already under way, then finds its answer in the cache below.
+            let guard = fetching.clone().lock_owned().await;
             let entries = self.entries.lock().unwrap();
             let entry = entries.get(fleet_id)?;
+            if !Arc::ptr_eq(&entry.fetching, &fetching) {
+                continue; // learn() replaced the entry while we waited; wait on the new one
+            }
             if entry.image.is_some() || entry.failed_at.is_some_and(|t| t.elapsed() < RETRY_AFTER) {
                 return entry.image.clone();
             }
-            entry.address.clone()
+            break (entry.address.clone(), guard);
         };
         let image = fetch(&self.client, &address).await;
         // Use the answer only if the fleet still has this address: it may have changed meanwhile.
