@@ -49,28 +49,34 @@ export default async function home({ fresh }) {
       page,
     });
     if (!fresh()) return;
-    let fleets = list(data?.items).sort((a, b) => String(a.fleet_name ?? '').localeCompare(String(b.fleet_name ?? '')));
-    if (mineOnly) {
-      status.textContent = 'Checking which fleets this key can open…';
-      const open = await Promise.all(fleets.map((item) => canRead('fleet.get', { fleetId: item.fleet_id })));
-      if (!fresh()) return;
-      fleets = fleets.filter((_, index) => open[index]);
-      status.textContent = '';
-    }
-    for (const item of fleets) {
+    const fleets = list(data?.items).sort((a, b) => String(a.fleet_name ?? '').localeCompare(String(b.fleet_name ?? '')));
+    const makeRow = (item) => {
       const stations = list(item.stations);
       const online = stations.some((station) => station.online);
       const players = stations.reduce((sum, station) => sum + (Number(station.player_count) || 0), 0);
       const href = `#/fleets/${encodeURIComponent(item.fleet_id)}`;
-      body.append(
-        h('tr', { onclick: () => { location.hash = href; } },
-          h('td', { class: 'hide-sm logo-cell' }, fleetLogo(item.fleet_id, 'fleet-logo')),
-          h('td', {}, h('a', { class: 'h5', href, text: item.fleet_name ?? item.fleet_id })),
-          h('td', { class: 'hide-sm' }, statusChip(online ? 'ok' : 'bad', online ? 'Online' : 'Offline')),
-          h('td', { class: 'num h5', text: String(players) })),
-      );
+      return h('tr', { onclick: () => { location.hash = href; } },
+        h('td', { class: 'hide-sm logo-cell' }, fleetLogo(item.fleet_id, 'fleet-logo', item.config?.logo)),
+        h('td', {}, h('a', { class: 'h5', href, text: item.fleet_name ?? item.fleet_id })),
+        h('td', { class: 'hide-sm' }, statusChip(online ? 'ok' : 'bad', online ? 'Online' : 'Offline')),
+        h('td', { class: 'num h5', text: String(players) }));
+    };
+    // Each row shows as soon as its check answers, still in name order.
+    // Rows are made on first show, so no logo is fetched for a fleet this key cannot open.
+    const rows = [];
+    const open = fleets.map(() => !mineOnly);
+    const draw = () => body.replaceChildren(...fleets.flatMap((item, index) => (open[index] ? [rows[index] ??= makeRow(item)] : [])));
+    draw();
+    if (mineOnly) {
+      status.textContent = 'Checking which fleets this key can open…';
+      await Promise.all(fleets.map((item, index) => canRead('fleet.get', { fleetId: item.fleet_id }).then((yes) => {
+        open[index] = yes;
+        if (yes && fresh()) draw();
+      })));
+      if (!fresh()) return;
+      status.textContent = '';
     }
-    if (!fleets.length) status.textContent = mineOnly ? 'This key cannot open any fleet on this page.' : 'No fleets available';
+    if (!open.some(Boolean)) status.textContent = mineOnly ? 'This key cannot open any fleet on this page.' : 'No fleets available';
     pages.replaceWith(pager(page, Number(data?.page?.pages) || 1, (to) => {
       page = to;
       rerender();

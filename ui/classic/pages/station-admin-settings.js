@@ -27,7 +27,7 @@ export default function stationAdminSettings({ fleetId, stationId }) {
       select.replaceChildren(...fleets.map((item) => h('option', { value: item.fleet_id, text: item.fleet_name ?? item.fleet_id })));
       // Start on the current fleet, so an untouched submit is harmless.
       select.value = fleetId;
-      status.replaceChildren();
+      status.replaceChildren(...(found.truncated ? [h('p', { class: 'status', text: `The fleet list kept going past 1000 pages; only the first ${fleets.length} fleets you can open are listed.` })] : []));
       go.disabled = !fleets.length;
     }).catch((err) => status.replaceChildren(failure(err)));
     const submit = async (event) => {

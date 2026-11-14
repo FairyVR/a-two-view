@@ -38,6 +38,7 @@ export async function loadMethods() {
   for (const endpoint of await invoke('registry_list')) methods.set(endpoint.id, endpoint.method);
 }
 const answers = new Map();
+let cleared = 0; // bumped whenever `answers` is emptied, so a read asked before is not kept
 
 // Calls one registry endpoint with the selected key. Resolves with the API's data, and
 // rejects with a readable message on any failure, including HTTP errors.
@@ -56,7 +57,7 @@ export async function api(endpointId, params, body) {
   });
   if (!key) {
     // A write may change any answer, so none is reused after it (even after a failed one).
-    try { return structuredClone(await answer); } finally { answers.clear(); }
+    try { return structuredClone(await answer); } finally { answers.clear(); cleared += 1; }
   }
   answers.set(key, { at: Date.now(), answer });
   answer.catch(() => answers.delete(key)); // failures are never reused
@@ -88,12 +89,15 @@ export function canRead(endpointId, params) {
     if (key in saved.results) access.set(key, Promise.resolve(saved.results[key]));
     else {
       const asked = generation;
+      const askedClear = cleared;
       access.set(key, invoke('endpoint_call', { endpointId, credentialId, params }).then((res) => {
         const allowed = !(res.status === 401 && res.data?.error_name === 'Invalid Permissions');
         if (asked === generation) {
           saved.results[key] = allowed;
           save();
         }
+        // The answer is the same read api() makes (same key), so opening the fleet reuses it.
+        if (res.ok && askedClear === cleared) answers.set(key, { at: Date.now(), answer: Promise.resolve(res.data) });
         return allowed;
       }, () => true));
     }
@@ -104,6 +108,7 @@ export function canRead(endpointId, params) {
 export function forgetAnswers() {
   generation += 1;
   answers.clear();
+  cleared += 1;
   access.clear();
   saved.at = Date.now();
   saved.results = {};
@@ -137,16 +142,29 @@ export async function fleetRefused(fleetId) {
   return hidden;
 }
 
+// Runs `work` on each item, at most `limit` at once; the answers keep the items' order.
+export async function pool(items, limit, work) {
+  const answers = new Array(items.length);
+  let next = 0;
+  const worker = async () => { while (next < items.length) { const index = next++; answers[index] = await work(items[index]); } };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return answers;
+}
+
 // Every fleet this key can open. fleet.list names every public fleet, so each is tried.
+// `truncated` is set on the result when the list went past MAX_PAGES (show a note).
+const MAX_PAGES = 1000; // 64,000 fleets: past this the API is looping, not listing
 export async function openableFleets() {
   const fleets = [];
-  for (let page = 1; page <= 20; page++) {
+  let truncated = false;
+  for (let page = 1; ; page++) {
     const data = await api('fleet.list', { include_config: true, include_stations: true, include_offline_fleets: true, page_size: 64, page });
     fleets.push(...list(data?.items));
     if (page >= (Number(data?.page?.pages) || 1)) break;
+    if (page >= MAX_PAGES) { truncated = true; break; }
   }
-  const open = await Promise.all(fleets.map((item) => canRead('fleet.get', { fleetId: item.fleet_id })));
-  return fleets.filter((_, index) => open[index]);
+  const open = await pool(fleets, 8, (item) => canRead('fleet.get', { fleetId: item.fleet_id }));
+  return Object.assign(fleets.filter((_, index) => open[index]), { truncated });
 }
 
 // The official dashboard restarts a station by setting config.manualResetTrigger to a new
@@ -166,9 +184,18 @@ export const show = (...nodes) => $('page').replaceChildren(h('div', { class: 'c
 export const failure = (err) => h('p', { class: 'status bad', role: 'alert', text: message(err) });
 export const loadingBar = (label) => h('progress', { 'aria-label': label });
 // A fleet's logo, fetched by the app (packs may not load remote images). Empty until it arrives.
-export function fleetLogo(fleetId, className) {
+// `address` is the fleet's config.logo: each fleet and address is asked for once (again after a failure).
+const logos = new Map(); // [fleetId, address] → promise of a data: URL or null
+export function fleetLogo(fleetId, className, address = '') {
   const img = h('img', { class: className, alt: '', hidden: true });
-  invoke('fleet_logo', { fleetId }).then((src) => {
+  const key = JSON.stringify([fleetId, address]);
+  // No picture for a named address means the fetch failed, so that is asked again next time.
+  const forget = () => logos.delete(key);
+  if (!logos.has(key)) {
+    logos.set(key, invoke('fleet_logo', { fleetId }).then((src) => { if (!src && address) forget(); return src; },
+      (err) => { forget(); throw err; }));
+  }
+  logos.get(key).then((src) => {
     if (typeof src === 'string' && src.startsWith('data:image/')) {
       img.src = src;
       img.hidden = false;
