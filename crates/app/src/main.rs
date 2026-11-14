@@ -116,6 +116,67 @@ fn registry_list() -> &'static [a2view_core::Endpoint] {
     a2view_core::registry()
 }
 
+/// Calls Rust refuses whatever the pack asks, checked before any key is read.
+/// `apiKeys.*` would hand a pack a raw key. The rest are the additional options
+/// (delete fleet, delete or move station, restart), which only the settings window turns on.
+fn refused(
+    endpoint_id: &str,
+    body: Option<&Value>,
+    additional_options: bool,
+) -> Result<(), String> {
+    if endpoint_id.starts_with("apiKeys.") {
+        return Err("API keys are managed in the app's key window, not by UI packs.".into());
+    }
+    let has = |path: &str| body.is_some_and(|b| has_path(b, path));
+    let risky = match endpoint_id {
+        "fleet.delete" | "station.delete" => true,
+        "station.update" => has("fleet_id"), // a move to another fleet
+        "station.config.set" => has("config.manualResetTrigger"), // the official restart
+        _ => false,
+    };
+    if risky && !additional_options {
+        return Err("Turn on the additional options in Settings to do this.".into());
+    }
+    Ok(())
+}
+
+/// Whether `value` holds the dotted `path`, ignoring case, written flat (`"a.b"`), nested
+/// (`{"a": {"b"}}`) or mixed, in case the API accepts more than one form.
+fn has_path(value: &Value, path: &str) -> bool {
+    let Some(map) = value.as_object() else {
+        return false;
+    };
+    map.iter().any(|(key, inner)| {
+        key.eq_ignore_ascii_case(path)
+            || path
+                .get(..key.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(key))
+                && path[key.len()..]
+                    .strip_prefix('.')
+                    .is_some_and(|rest| has_path(inner, rest))
+    })
+}
+
+/// Path and query values as text. A null value means "not given" and is left out.
+fn text_params(params: BTreeMap<String, Value>) -> Result<BTreeMap<String, String>, String> {
+    let mut args = BTreeMap::new();
+    for (name, value) in params {
+        let value = match value {
+            Value::Null => continue,
+            Value::String(s) => s,
+            Value::Number(n) => n.to_string(),
+            Value::Bool(b) => b.to_string(),
+            other => {
+                return Err(format!(
+                    "param {name:?} must be text, a number or a boolean, got {other}"
+                ));
+            }
+        };
+        args.insert(name, value);
+    }
+    Ok(args)
+}
+
 #[tauri::command]
 async fn endpoint_call<R: Runtime>(
     app: AppHandle<R>,
@@ -128,21 +189,12 @@ async fn endpoint_call<R: Runtime>(
 ) -> Result<http::CallResult, String> {
     let endpoint = a2view_core::find(&endpoint_id)
         .ok_or_else(|| format!("unknown endpoint {endpoint_id:?}"))?;
-
-    let mut args = BTreeMap::new();
-    for (name, value) in params.unwrap_or_default() {
-        let value = match value {
-            Value::String(s) => s,
-            Value::Number(n) => n.to_string(),
-            Value::Bool(b) => b.to_string(),
-            other => {
-                return Err(format!(
-                    "param {name:?} must be text, a number or a boolean, got {other}"
-                ));
-            }
-        };
-        args.insert(name, value);
-    }
+    refused(
+        &endpoint_id,
+        body.as_ref(),
+        load_settings(&app).additional_options,
+    )?;
+    let args = text_params(params.unwrap_or_default())?;
 
     let key = if endpoint.requires_auth {
         let index = config_file(&app, "credentials.json")?;
@@ -238,8 +290,6 @@ fn ui_packs_list<R: Runtime>(app: AppHandle<R>) -> Vec<Pack> {
     packs(&app)
 }
 
-/// Opens the official dashboard in its own window. That window loads a remote page, so
-/// Tauri gives it no access to any command here.
 /// Opens the app-owned settings window (official dashboard, API keys, UI, additional options).
 #[tauri::command]
 async fn settings_open<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
@@ -247,6 +297,8 @@ async fn settings_open<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     open_window(&app, "settings", url, "A-Two-View settings", (480.0, 560.0))
 }
 
+/// Opens the official dashboard in its own window. That window loads a remote page, so
+/// Tauri gives it no access to any command here.
 #[tauri::command]
 async fn dashboard_open<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     let url = WebviewUrl::External(DASHBOARD_URL.parse().expect("constant URL is valid"));
@@ -495,11 +547,7 @@ mod tests {
             matches!(&result, Err(e) if e.contains("unknown endpoint")),
             "{result:?}"
         );
-        for odd in [
-            Value::Null,
-            serde_json::json!([1]),
-            serde_json::json!({ "a": 1 }),
-        ] {
+        for odd in [serde_json::json!([1]), serde_json::json!({ "a": 1 })] {
             let result = invoke_with(
                 &main,
                 "endpoint_call",
@@ -509,6 +557,74 @@ mod tests {
                 matches!(&result, Err(e) if e.contains("must be text")),
                 "{result:?}"
             );
+        }
+    }
+
+    #[test]
+    fn null_params_are_left_out() {
+        let params = serde_json::from_value(serde_json::json!({ "a": null, "b": 2, "c": true }));
+        let args = text_params(params.unwrap()).unwrap();
+        assert_eq!(args.len(), 2);
+        assert_eq!((args["b"].as_str(), args["c"].as_str()), ("2", "true"));
+    }
+
+    /// Fails before the key is read, so no secret and no request are involved.
+    #[test]
+    fn packs_cannot_reach_the_api_key_routes() {
+        let app = app();
+        let main = window(&app, "main");
+        for id in ["apiKeys.list", "apiKeys.create", "apiKeys.update"] {
+            assert!(a2view_core::find(id).is_some(), "{id} left the registry");
+            let result = invoke_with(
+                &main,
+                "endpoint_call",
+                serde_json::json!({ "endpointId": id, "params": { "userId": "u1" } }),
+            );
+            assert!(
+                matches!(&result, Err(e) if e.contains("key window")),
+                "{id}: {result:?}"
+            );
+            assert!(refused(id, None, true).is_err(), "{id}");
+        }
+    }
+
+    #[test]
+    fn additional_options_are_enforced_here_not_only_in_the_pack() {
+        use serde_json::json;
+        let move_ = json!({ "fleet_id": "f2", "ensure_name_is_unique": true });
+        let restart = json!({ "config.manualResetTrigger": "42" });
+        let risky = [
+            ("fleet.delete", None),
+            ("station.delete", None),
+            ("station.update", Some(&move_)),
+            ("station.config.set", Some(&restart)),
+        ];
+        let move_upper = json!({ "FLEET_ID": "f2" });
+        let restart_lower = json!({ "config.manualresettrigger": "42" });
+        let restart_nested = json!({ "Config": { "ManualResetTrigger": "42" } });
+        let risky = risky.into_iter().chain([
+            ("station.update", Some(&move_upper)),
+            ("station.config.set", Some(&restart_lower)),
+            ("station.config.set", Some(&restart_nested)),
+        ]);
+        for (id, body) in risky {
+            assert!(
+                refused(id, body, false).is_err(),
+                "{id} {body:?} with options off"
+            );
+            assert!(
+                refused(id, body, true).is_ok(),
+                "{id} {body:?} with options on"
+            );
+        }
+        let rename = json!({ "station_name": "New" });
+        let config = json!({ "config.motd": "hi", "config": { "manualResetTriggerX": "1" } });
+        for (id, body) in [
+            ("station.update", Some(&rename)),
+            ("station.config.set", Some(&config)),
+            ("fleet.get", None),
+        ] {
+            assert!(refused(id, body, false).is_ok(), "{id} with options off");
         }
     }
 

@@ -18,12 +18,19 @@ pub struct CallResult {
     pub duration_ms: u64,
 }
 
+/// The biggest API answer read into memory; anything larger is refused, not truncated.
+const MAX_BODY: usize = 16 * 1024 * 1024;
+
+/// What every client the app builds shares. Callers set their own timeout and redirect policy.
+pub fn builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder().user_agent(concat!("a2view/", env!("CARGO_PKG_VERSION")))
+}
+
 pub fn client() -> reqwest::Client {
-    reqwest::Client::builder()
+    builder()
         .timeout(Duration::from_secs(30))
         // A redirect would resend `x-api-key` to wherever the server points.
         .redirect(reqwest::redirect::Policy::none())
-        .user_agent(concat!("a2view/", env!("CARGO_PKG_VERSION")))
         .build()
         .expect("HTTP client settings are valid")
 }
@@ -52,12 +59,23 @@ pub async fn call(
     }
 
     let started = Instant::now();
-    let response = request.send().await.map_err(|e| unreachable_api(&e))?;
+    let mut response = request.send().await.map_err(|e| unreachable_api(&e))?;
     let status = response.status();
-    let text = response
-        .text()
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .map_err(|e| format!("Could not read the response: {e}"))?;
+        .map_err(|e| format!("Could not read the response: {e}"))?
+    {
+        bytes.extend_from_slice(&chunk);
+        if bytes.len() > MAX_BODY {
+            return Err(format!(
+                "The response is larger than {} MiB.",
+                MAX_BODY >> 20
+            ));
+        }
+    }
+    let text = String::from_utf8_lossy(&bytes).into_owned();
     Ok(CallResult {
         ok: status.is_success(),
         status: status.as_u16(),
@@ -262,6 +280,29 @@ mod tests {
         .await
         .unwrap_err();
         assert!(error.contains("stationId"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn oversized_answers_are_refused() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0; 1024];
+            let _ = socket.read(&mut request).await;
+            let head = format!(
+                "HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n",
+                MAX_BODY + 1
+            );
+            // The client hangs up part way, so write errors are expected.
+            let _ = socket.write_all(head.as_bytes()).await;
+            let _ = socket.write_all(&vec![b'x'; MAX_BODY + 1]).await;
+        });
+        let endpoint = a2view_core::find("fleet.list").unwrap();
+        let error = call(&client(), &base, endpoint, None, &args(&[]), None)
+            .await
+            .unwrap_err();
+        assert!(error.contains("larger than"), "{error}");
     }
 
     #[tokio::test]

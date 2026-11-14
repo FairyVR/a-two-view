@@ -98,26 +98,44 @@ pub fn add_credential(index: &Path, label: &str, key: &str) -> Result<Credential
         label: label.into(),
     };
 
-    keyring_entry(&credential.id)?
+    let entry = keyring_entry(&credential.id)?;
+    entry
         .set_password(key)
         .map_err(|e| format!("system keyring: {e}"))?;
     credentials.push(credential.clone());
-    write(index, &credentials)?;
+    if let Err(e) = write(index, &credentials) {
+        // Nothing points at the secret, so it could never be removed from the app: take it back.
+        return Err(match entry.delete_credential() {
+            Ok(()) => e,
+            Err(k) => format!("{e} (the key also stays in the system keyring: {k})"),
+        });
+    }
     Ok(credential)
 }
 
 pub fn remove_credential(index: &Path, id: &str) -> Result<(), String> {
     let _one_at_a_time = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut credentials: Vec<Credential> = read(index)?;
+    let credentials: Vec<Credential> = read(index)?;
     if !credentials.iter().any(|c| c.id == id) {
         return Err(format!("unknown key id {id:?}"));
     }
-    match keyring_entry(id)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => {}
-        Err(e) => return Err(format!("system keyring: {e}")),
+    let entry = keyring_entry(id)?;
+    // Index first: it must never name a secret that is gone. If the keyring then fails, put the
+    // entry back so the user still sees the key and can try again.
+    let kept: Vec<Credential> = credentials.iter().filter(|c| c.id != id).cloned().collect();
+    write(index, &kept)?;
+    match entry.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => {
+            let restored = write(index, &credentials).err();
+            Err(match restored {
+                None => format!("system keyring: {e}"),
+                Some(w) => {
+                    format!("system keyring: {e} (and the key list could not be restored: {w})")
+                }
+            })
+        }
     }
-    credentials.retain(|c| c.id != id);
-    write(index, &credentials)
 }
 
 /// The key for `id`, or for the first stored credential when `id` is `None`. The id must be
