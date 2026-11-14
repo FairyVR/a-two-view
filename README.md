@@ -24,7 +24,7 @@ customizable alternative to the official dashboard. Successor to
 | `crates/core` | Endpoint registry and URL building (no UI, no network) |
 | `crates/app` | The Tauri desktop shell: window, commands, HTTP, key storage |
 | `ui/` | UI packs (`classic`, `explorer`). See [`ui/README.md`](ui/README.md) to make one |
-| `vault/` | Obsidian vault: goals, API findings, design reference, decisions |
+| `A2-View-Vault/` | Obsidian vault: goals, API findings, design reference, decisions |
 | `AGENTS.md` | Rules for AI agents working on the repo |
 
 ## Developing
@@ -41,15 +41,15 @@ Then:
 cargo run -p a2view      # launch the app
 cargo test
 cargo clippy --all-targets -- -D warnings
-cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md   # after editing endpoints.json
+cargo run -q -p a2view-core --example gen_docs > A2-View-Vault/API/Endpoints.md   # after editing endpoints.json
 ```
 
-Open `vault/` in Obsidian ("Open folder as vault") for the project notes. Start at `Home`.
+Open `A2-View-Vault/` in Obsidian ("Open folder as vault") for the project notes. Start at `Home`.
 
 ## The API
 
 Base URL `https://api.oriondrift.net`, auth header `x-api-key: <key>` (not `Authorization:
-Bearer`). Details and gotchas are in [`vault/API/API Discovery.md`](vault/API/API%20Discovery.md).
+Bearer`). Details and gotchas are in [`A2-View-Vault/API/API Discovery.md`](A2-View-Vault/API/API%20Discovery.md).
 
 Never commit an API key.
 

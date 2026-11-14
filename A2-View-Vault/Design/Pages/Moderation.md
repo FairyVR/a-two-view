@@ -65,4 +65,4 @@ user-history request is left out until the registry supports its parameters.
 - No live API requests or Rust changes. Response shapes derive from the public bundle
   and registry; bans/getBan/updateBan are registry-verified, reports and banByUsername
   remain unverified live. No new verification claims.
-- Work log is here because this task's explicit file allowlist excludes `vault/Dev Log/`.
+- Work log is here because this task's explicit file allowlist excludes `A2-View-Vault/Dev Log/`.

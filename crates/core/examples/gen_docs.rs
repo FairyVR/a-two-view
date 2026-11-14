@@ -1,5 +1,5 @@
 //! Prints the registry as Markdown for the vault:
-//! `cargo run -q -p a2view-core --example gen_docs > vault/API/Endpoints.md`
+//! `cargo run -q -p a2view-core --example gen_docs > A2-View-Vault/API/Endpoints.md`
 
 use a2view_core::{Status, registry};
 

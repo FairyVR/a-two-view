@@ -1,6 +1,6 @@
 // Classic: mirrors the official A2 station dashboard. This file is the router and start-up;
 // each page is a file in pages/. Layout notes and what each official page does are in
-// vault/Design/Dashboard Reference.md.
+// A2-View-Vault/Design/Dashboard Reference.md.
 import { $, api, appSettings, failure, fleetRefused, forgetAccess, h, icon, invoke, loadingBar, manageKeys, prefs, show, subtabs, tab }
   from './lib.js';
 import home, { resetHome } from './pages/home.js';
