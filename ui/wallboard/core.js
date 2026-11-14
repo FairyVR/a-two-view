@@ -27,11 +27,24 @@ export const prefs = {
 
 // Stored keys: the pack only ever sees an id and a label.
 export let credentialId = null;
+let keySignature = null;
+const signature = (keys) => keys.map((key) => key.id).join(',');
 export async function loadKeys() {
   const keys = await invoke('credentials_list');
   const wanted = prefs.get('credential');
   credentialId = keys.some((key) => key.id === wanted) ? wanted : keys[0]?.id ?? null;
+  keySignature = signature(keys);
   return keys;
+}
+// Keys are added and removed in the app's key window, so look again when this window is
+// focused or shown, and call `onChange` (which should call loadKeys) if the list changed.
+export function watchKeys(onChange) {
+  const check = () => {
+    if (document.hidden || keySignature === null) return;
+    invoke('credentials_list').then((keys) => { if (signature(keys) !== keySignature) onChange(); }, () => {});
+  };
+  window.addEventListener('focus', check);
+  document.addEventListener('visibilitychange', check);
 }
 export function useKey(id) {
   credentialId = id;
@@ -41,7 +54,9 @@ export function useKey(id) {
 // An HTTP error rejects with `status`, and `refused` when the key lacks the permission
 // (401 "Invalid Permissions"). Only `refused` may be used to hide anything.
 export async function api(endpointId, params, body) {
-  const res = await invoke('endpoint_call', { endpointId, credentialId, params, body });
+  // invoke rejects with a plain string; make it an Error so callers can tell failure from data.
+  const res = await invoke('endpoint_call', { endpointId, credentialId, params, body })
+    .catch((err) => { throw err instanceof Error ? err : new Error(message(err)); });
   if (res.ok) return res.data;
   const data = res.data;
   const detail = data && typeof data === 'object' ? (data.detail ?? data.error_name ?? data) : data;
@@ -53,20 +68,36 @@ export async function api(endpointId, params, body) {
 }
 
 // Every public fleet (with its stations), and which of them this key can open.
+const MAX_PAGES = 1000; // 64,000 fleets: past this the API is looping, not listing
 export async function allFleets() {
   const fleets = [];
-  for (let page = 1; page <= 20; page++) {
+  for (let page = 1; ; page++) {
     const data = await api('fleet.list', { include_config: true, include_stations: true, include_offline_fleets: true, page_size: 64, page });
     fleets.push(...list(data?.items));
     if (page >= (Number(data?.page?.pages) || 1)) break;
+    if (page >= MAX_PAGES) {
+      toast(`The fleet list kept going past ${MAX_PAGES} pages; showing the first ${fleets.length} fleets.`, 'bad');
+      break;
+    }
   }
   return fleets;
 }
-export async function openableFleets() {
+// `maxAgeMs` reuses this key's fleet.get answers for that long, so a page refreshing on a
+// timer does not call fleet.get for every public fleet each time. Fleets not asked about yet
+// are always asked: only a 401 "Invalid Permissions" hides one.
+const access = new Map(); // credentialId → { at, open: Map(fleetId → may open) }
+export async function openableFleets(maxAgeMs = 0) {
+  const key = credentialId;
   const fleets = await allFleets();
-  const open = await Promise.all(fleets.map((fleet) => api('fleet.get', { fleetId: fleet.fleet_id })
+  const cached = access.get(key);
+  const known = cached && Date.now() - cached.at < maxAgeMs ? cached : { at: Date.now(), open: new Map() };
+  const open = new Map(known.open);
+  const ask = fleets.filter((fleet) => !open.has(fleet.fleet_id));
+  const answers = await Promise.all(ask.map((fleet) => api('fleet.get', { fleetId: fleet.fleet_id })
     .then(() => true, (err) => !err.refused)));
-  return fleets.filter((_, index) => open[index]);
+  ask.forEach((fleet, index) => open.set(fleet.fleet_id, answers[index]));
+  if (credentialId === key) access.set(key, { at: known.at, open }); // a key switched mid-way stores nothing
+  return fleets.filter((fleet) => open.get(fleet.fleet_id));
 }
 
 // API times without a zone are UTC.
@@ -97,14 +128,17 @@ export async function additionalOptions() {
 }
 
 // An in-page confirmation (window.confirm is not available in every webview). Resolves true
-// only when the action button is pressed; Escape or Cancel resolve false.
-export function confirmBox(title, text, label = 'Confirm', danger = true) {
+// only when the action button is pressed; Escape or Cancel resolve false. With `word`, the
+// button stays disabled until that word is typed (classic's typed "confirm").
+export function confirmBox(title, text, label = 'Confirm', danger = true, word = null) {
   return new Promise((resolve) => {
     const dialog = h('dialog', { class: 'confirm' });
     const done = (yes) => { dialog.returnValue = yes ? 'yes' : 'no'; dialog.close(); };
-    dialog.append(h('h2', { text: title }), h('p', { text }), h('div', { class: 'confirm-actions' },
-      h('button', { type: 'button', text: 'Cancel', onclick: () => done(false) }),
-      h('button', { type: 'button', class: danger ? 'danger' : 'primary', text: label, onclick: () => done(true) })));
+    const go = h('button', { type: 'button', class: danger ? 'danger' : 'primary', text: label, disabled: !!word, onclick: () => done(true) });
+    const typed = word && h('input', { type: 'text', autocomplete: 'off', 'aria-label': `Type ${word} to confirm`,
+      oninput: () => { go.disabled = typed.value !== word; } });
+    dialog.append(h('h2', { text: title }), h('p', { text }), typed && h('label', { class: 'field' }, `Type "${word}" to confirm`, typed),
+      h('div', { class: 'confirm-actions' }, h('button', { type: 'button', text: 'Cancel', onclick: () => done(false) }), go));
     dialog.addEventListener('close', () => { resolve(dialog.returnValue === 'yes'); dialog.remove(); });
     document.body.append(dialog);
     dialog.showModal();
@@ -143,6 +177,12 @@ export async function fillFleets(select) {
   select.replaceChildren(...fleets.map((fleet) => h('option', { value: fleet.fleet_id, text: fleet.fleet_name ?? fleet.fleet_id })));
   const wanted = prefs.get('fleet');
   if (fleets.some((fleet) => fleet.fleet_id === wanted)) select.value = wanted;
-  select.addEventListener('change', () => prefs.set('fleet', select.value));
+  select.onchange = () => prefs.set('fleet', select.value); // a property, so calling again adds nothing
   return fleets;
 }
+
+// Pieces most pages draw.
+export const loading = (label) => h('progress', { 'aria-label': label });
+export const failure = (err) => h('p', { class: 'error', role: 'alert', text: err?.refused ? 'This key is not allowed to read this.' : message(err) });
+export const card = (title, ...children) => h('section', { class: 'card' }, title && h('h3', { text: title }), ...children);
+export const field = (label, input) => h('label', { class: 'field' }, label, input);

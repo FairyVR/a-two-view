@@ -11,7 +11,14 @@ globalThis.window = {
   removeEventListener() {},
   dispatchEvent() {},
 };
-globalThis.document = { getElementById: (id) => (id === 'credential' ? credential : null) };
+const element = () => ({ className: '', textContent: '', append() {}, remove() {}, setAttribute() {}, addEventListener() {} });
+globalThis.document = {
+  getElementById: (id) => (id === 'credential' ? credential : null),
+  createElement: element,
+  body: element(),
+  hidden: false,
+  addEventListener() {},
+};
 globalThis.location = { pathname: '/modbench/index.html', hash: '' };
 globalThis.localStorage = {
   getItem: (key) => (storage.has(key) ? storage.get(key) : null),

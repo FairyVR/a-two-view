@@ -2,8 +2,9 @@
 // rules (AGENTS.md): a flat map of dotted keys, string values, changed keys only; removed
 // keys go to the delete endpoint as an array. Restart is hidden unless the additional
 // options are on, as the app requires.
-import { $, act, additionalOptions, ago, api, confirmBox, fillFleets, h, list, loadKeys, manageKeys, message, openSettings, prefs, stationState, toast, useKey }
+import { $, act, additionalOptions, ago, api, card, confirmBox, failure, field, fillFleets, h, list, loadKeys, loading, manageKeys, message, openSettings, prefs, stationState, toast, useKey, watchKeys }
   from './core.js';
+import { configStrings, saveEdits } from './config.js';
 
 const ANNOUNCEMENT = 'config.stationConfig.StationAnnouncement';
 const SPACES = [
@@ -13,10 +14,6 @@ const SPACES = [
   ["Dave's Office", 'config.gateKeeperVolumes.officeLocked'],
 ];
 const state = { fleetId: null, fleet: null, selected: null, options: false, ticket: 0 };
-const loading = (label) => h('progress', { 'aria-label': label });
-const failure = (err) => h('p', { class: 'error', role: 'alert', text: err?.refused ? 'This key is not allowed to read this.' : message(err) });
-const card = (title, ...children) => h('section', { class: 'card' }, title && h('h3', { text: title }), ...children);
-const field = (label, input) => h('label', { class: 'field' }, label, input);
 const text = (value) => (value == null ? '' : typeof value === 'string' ? value : JSON.stringify(value));
 const pretty = (key) => key.split('.').at(-1).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^\w/, (c) => c.toUpperCase());
 
@@ -52,7 +49,7 @@ function drawQueue() {
 }
 
 // ── The settings editor (station or fleet) ──────────────────────────────────────────────
-// `current` is the API's flat map of strings; `known` the netvars defaults. Edits are staged
+// `current` is a flat map of strings (configStrings); `known` the netvars defaults. Edits are staged
 // in `edits` (key → new string, or null to remove the override) until Save.
 function settingsEditor({ current, known, save, remove, onSaved }) {
   const edits = new Map();
@@ -113,13 +110,12 @@ function settingsEditor({ current, known, save, remove, onSaved }) {
     savebar.hidden = !edits.size;
     const saveButton = h('button', { type: 'button', class: 'primary', text: 'Save' });
     saveButton.addEventListener('click', async () => {
-      const set = Object.fromEntries([...edits].filter(([, v]) => v != null));
-      const gone = [...edits].filter(([, v]) => v == null).map(([k]) => k).filter((k) => current[k] != null);
-      const ok = await act(saveButton, async () => {
-        if (Object.keys(set).length) await save(set);
-        if (gone.length) await remove(gone);
-      }, `Saved ${edits.size} change${edits.size === 1 ? '' : 's'}.`);
-      if (ok) onSaved();
+      editor.disabled = true; // no edits while saving, so none can be lost to the reload after
+      const ok = await act(saveButton, () => saveEdits(current, edits, { save, remove }),
+        `Saved ${edits.size} change${edits.size === 1 ? '' : 's'}.`);
+      editor.disabled = false;
+      if (ok) return onSaved();
+      drawSavebar(); drawList(); quick.refresh(); // what did save is now the baseline
     });
     savebar.replaceChildren(h('strong', { text: `${edits.size} unsaved change${edits.size === 1 ? '' : 's'}` }),
       h('span', { class: 'grow' }), h('button', { type: 'button', text: 'Discard', onclick: () => { edits.clear(); drawSavebar(); drawList(); quick.refresh(); } }), saveButton);
@@ -154,15 +150,15 @@ function settingsEditor({ current, known, save, remove, onSaved }) {
   search.addEventListener('input', drawList);
   onlyChanged.addEventListener('change', drawList);
   drawList();
-  return [
+  const editor = h('fieldset', { class: 'editor' },
     card('Quick controls', field('Announcement', announcement), h('div', { class: 'locks' }, locks.map(([, , label]) => label))),
     card(`Settings (${Object.keys(current).length} overridden)`,
       !Object.keys(known).length && h('p', { class: 'muted', text: "The game has not reported its settings list here yet (it does once a station has run), so only overridden settings are shown." }),
       h('div', { class: 'tools' }, search, h('label', { class: 'check' }, onlyChanged, 'Only overridden')),
       listNode,
       h('h3', { text: 'Add a setting by key' }), h('div', { class: 'custom' }, customKey, customValue, addCustom)),
-    savebar,
-  ];
+    savebar);
+  return editor;
 }
 
 // ── Views ───────────────────────────────────────────────────────────────────────────────
@@ -188,12 +184,12 @@ async function stationView(stationId) {
     card('Status', h('div', { class: 'stats' }, stat(station?.player_count ?? 0, 'players'), stat(station?.version, 'version'),
       stat(station?.region, 'region'), stat(ago(station?.created), 'started'), stat(ago(station?.last_event), 'last event')),
     h('div', { class: 'row' }, restart || h('span', { class: 'muted', text: 'Restart is available when the additional options are on (Settings).' }))),
-    ...(current instanceof Error ? [card('Settings', failure(current))] : settingsEditor({
-      current: current && typeof current === 'object' ? current : {}, known,
+    current instanceof Error ? card('Settings', failure(current)) : settingsEditor({
+      current: configStrings(current), known,
       save: (set) => api('station.config.set', { stationId }, set),
       remove: (keys) => api('station.config.delete', { stationId }, keys),
       onSaved: () => { state.ticket += 1; stationView(stationId); },
-    })),
+    }),
   );
 }
 
@@ -209,12 +205,12 @@ async function fleetView() {
   $('case').replaceChildren(
     h('div', { class: 'title' }, h('h1', { text: `${state.fleet?.fleet_name ?? fleetId}: fleet settings` }),
       h('span', { class: 'muted', text: 'Every station uses these unless it overrides them.' })),
-    ...(current instanceof Error ? [card('Settings', failure(current))] : settingsEditor({
-      current: current && typeof current === 'object' ? current : {}, known,
+    current instanceof Error ? card('Settings', failure(current)) : settingsEditor({
+      current: configStrings(current), known,
       save: (set) => api('fleet.config.set', { fleetId }, set),
       remove: (keys) => api('fleet.config.delete', { fleetId }, keys),
       onSaved: () => { state.ticket += 1; fleetView(); },
-    })),
+    }),
   );
 }
 
@@ -243,7 +239,7 @@ async function start() {
   select.hidden = keys.length < 2;
   if (!keys.length) {
     return $('case').replaceChildren(h('div', { class: 'empty' }, h('p', { text: 'Add an API key to start.' }),
-      h('button', { type: 'button', class: 'primary', text: 'Add an API key', onclick: () => manageKeys().then(start) })));
+      h('button', { type: 'button', class: 'primary', text: 'Add an API key', onclick: () => manageKeys().catch(report) })));
   }
   state.options = await additionalOptions();
   const fleets = await fillFleets($('fleet'));
@@ -253,8 +249,19 @@ async function start() {
 }
 const report = (err) => toast(message(err), 'bad');
 
-$('fleet').addEventListener('change', () => { state.fleetId = $('fleet').value; state.selected = null; loadFleet().catch(report); });
+$('fleet').addEventListener('change', async () => {
+  if (state.unsaved?.() && !(await confirmBox('Discard unsaved changes?', 'Your edits here have not been saved.', 'Discard'))) {
+    $('fleet').value = state.fleetId; // stay on the fleet whose edits are on screen
+    prefs.set('fleet', state.fleetId);
+    return;
+  }
+  state.unsaved = null;
+  state.fleetId = $('fleet').value;
+  state.selected = null;
+  loadFleet().catch(report);
+});
 $('reload').addEventListener('click', () => loadFleet().catch(report));
 $('settings').addEventListener('click', () => openSettings().catch(report));
 $('credential').addEventListener('change', (event) => { useKey(event.target.value); start().catch(report); });
+watchKeys(() => start().catch(report));
 start().catch(report);

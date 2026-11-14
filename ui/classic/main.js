@@ -15,8 +15,8 @@ import moderation from './pages/moderation.js';
 import adminSettings from './pages/admin-settings.js';
 
 // Same order, labels and icons as the official fleet menu. The official dashboard hides
-// tabs the signed-in user lacks a scope for; an API key's scopes are unknown here, so
-// every tab is shown and the server decides.
+// tabs the signed-in user lacks a scope for; an API key's scopes are not listed anywhere, so
+// a tab is hidden only once its read answered 401 "Invalid Permissions" (fleetRefused).
 //
 // A page is called with { fleetId, fleet, base, rest, fresh }: `fleet` is the fleet.get
 // data, `base` is "#/fleets/<id>", `rest` is the path after the tab's own segment, and
@@ -83,7 +83,8 @@ async function fleetView(id, current, rest, fresh) {
 function route() {
   const ticket = ++renderId;
   const fresh = () => ticket === renderId; // false once a newer navigation has started
-  const [, section, id, current, ...rest] = location.hash.replace(/^#/, '').split('/').map(decodeURIComponent);
+  const decode = (part) => { try { return decodeURIComponent(part); } catch { return part; } }; // a malformed link stays as typed
+  const [, section, id, current, ...rest] = location.hash.replace(/^#/, '').split('/').map(decode);
   subtabs();
   if (!keys.length) {
     $('tabs').hidden = true;

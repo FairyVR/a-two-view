@@ -1,6 +1,6 @@
 // Roster: a fleet's roles and who holds them. Writes are the requests classic makes (which
 // mirror the official dashboard); the server decides what this key may change.
-import { $, act, ago, api, confirmBox, fillFleets, h, list, loadKeys, manageKeys, message, openSettings, prefs, toast, useKey }
+import { $, act, ago, api, card, confirmBox, failure, field, fillFleets, h, list, loadKeys, loading, manageKeys, message, openSettings, prefs, toast, useKey, watchKeys }
   from './core.js';
 
 // The official role editor's scopes, plus the Level Editor ones the owner asked for.
@@ -29,17 +29,27 @@ function permissionGroup(scope) {
   return PERMISSIONS.includes(scope) ? 'In-game' : 'Other';
 }
 
-const state = { fleetId: null, roles: [], selected: null, ticket: 0 };
-const loading = (label) => h('progress', { 'aria-label': label });
-const failure = (err) => h('p', { class: 'error', role: 'alert', text: err?.refused ? 'This key is not allowed to read this.' : message(err) });
-const card = (title, ...children) => h('section', { class: 'card' }, title && h('h3', { text: title }), ...children);
-const field = (label, input) => h('label', { class: 'field' }, label, input);
-const parseNames = (text) => [...new Set(text.split(/[\n,;\t]+/).map((name) => name.trim()).filter(Boolean))];
+// Every view captures the fleet id it was drawn for and writes to that fleet only; `ticket`
+// changes whenever the view or the fleet changes, and older answers are dropped.
+const state = { fleetId: null, roles: [], selected: null, ticket: 0, rolesLoad: 0 };
+// Classic's role-bulk-parse.js: split on newlines, commas, semicolons, tabs; drop repeats
+// ignoring case, keeping the first spelling.
+function parseNames(text) {
+  const seen = new Set();
+  return String(text).split(/[\n\r,;\t]/).map((name) => name.trim()).filter((name) => {
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+// Typed "confirm" for changes to a role holding admin, as classic does (player-ui.js).
+const adminWord = (role) => (list(role.permissions).includes('admin') ? 'confirm' : null);
 
 // Add one player to a role, by name when there is one (as classic does).
-async function assign(player, roleId) {
-  if (!player.username) return api('roles.assignById', { fleetId: state.fleetId, userId: player.user_id, roleId });
-  const result = await api('roles.assign', { fleetId: state.fleetId }, { username: player.username, role_id: roleId, expires_hours: 0 });
+async function assign(fleetId, player, roleId) {
+  if (!player.username) return api('roles.assignById', { fleetId, userId: player.user_id, roleId });
+  const result = await api('roles.assign', { fleetId }, { username: player.username, role_id: roleId, expires_hours: 0 });
   if (result?.user_exists === false) throw new Error(`No player named ${player.username}.`);
   if (result?.success !== true) throw new Error(`The server did not confirm adding ${player.username}.`);
   return result;
@@ -56,11 +66,14 @@ function drawQueue() {
     : [h('li', { class: 'muted', text: 'No roles.' })]));
 }
 async function loadRoles(keep) {
+  const mine = ++state.rolesLoad;
   $('queue').replaceChildren(h('li', {}, loading('Loading roles')));
   try {
     const data = await api('roles.list', { fleetId: state.fleetId });
+    if (mine !== state.rolesLoad) return;
     state.roles = list(data?.roles).sort((a, b) => String(a.role_name ?? '').localeCompare(String(b.role_name ?? '')));
   } catch (err) {
+    if (mine !== state.rolesLoad) return;
     state.roles = [];
     $('queue').replaceChildren(h('li', {}, failure(err)));
     return;
@@ -81,7 +94,10 @@ function selectRole(role) {
 }
 
 function roleCase(role) {
+  const fleetId = state.fleetId;
   const creating = !role.role_id;
+  let roleId = role.role_id; // kept once created, so a failed permissions step is retried, not re-created
+  let lostId = false;
   const name = h('input', { class: 'wide', 'aria-label': 'Role name', placeholder: 'Role name' });
   name.value = role.role_name ?? '';
   const description = h('textarea', { 'aria-label': 'Role description', placeholder: 'What this role is for' });
@@ -106,23 +122,26 @@ function roleCase(role) {
 
   const save = h('button', { type: 'button', class: 'primary', text: creating ? 'Create role' : 'Save role' });
   save.addEventListener('click', async () => {
+    if (lostId) return toast('The role was created but the server sent no id. Reload to see it.', 'bad');
     if (!name.value.trim()) return toast('Give the role a name.', 'bad');
+    if ((adminWord(role) || chosen.has('admin')) && !(await confirmBox('Confirm admin role changes',
+      'Admin grants full control. Removing it may prevent fleet management.', 'Save', true, 'confirm'))) return;
     const body = { role_name: name.value.trim(), role_description: description.value };
-    const roleId = await act(save, async () => {
-      let id = role.role_id;
-      if (creating) {
-        id = (await api('roles.create', { fleetId: state.fleetId }, body))?.role_id;
-        if (!id) throw new Error('The role was created but the server sent no id. Reload to see it.');
-      } else await api('roles.update', { fleetId: state.fleetId, roleId: id }, body);
-      await api('roles.updatePermissions', { fleetId: state.fleetId, roleId: id }, { permissions: [...chosen] });
-      return id;
+    const saved = await act(save, async () => {
+      if (!roleId) {
+        roleId = (await api('roles.create', { fleetId }, body))?.role_id;
+        if (!roleId) { lostId = true; throw new Error('The role was created but the server sent no id. Reload to see it.'); }
+        save.textContent = 'Save role';
+      } else await api('roles.update', { fleetId, roleId }, body);
+      await api('roles.updatePermissions', { fleetId, roleId }, { permissions: [...chosen] });
+      return roleId;
     }, creating ? `Role ${body.role_name} created.` : `Role ${body.role_name} saved.`);
-    if (typeof roleId === 'string') { dirty.textContent = ''; loadRoles(roleId); }
+    if (typeof saved === 'string' && fleetId === state.fleetId) { dirty.textContent = ''; loadRoles(saved); }
   });
   const remove = creating ? null : h('button', { type: 'button', class: 'danger', text: 'Delete role' });
   remove?.addEventListener('click', async () => {
-    if (!(await confirmBox(`Delete ${role.role_name}?`, 'Everyone loses this role and its permissions. This cannot be undone.', 'Delete'))) return;
-    if (await act(remove, () => api('roles.delete', { fleetId: state.fleetId, roleId: role.role_id }), `Role ${role.role_name} deleted.`)) {
+    if (!(await confirmBox(`Delete ${role.role_name}?`, 'Everyone loses this role and its permissions. This cannot be undone.', 'Delete', true, adminWord(role)))) return;
+    if (await act(remove, () => api('roles.delete', { fleetId, roleId: role.role_id }), `Role ${role.role_name} deleted.`) && fleetId === state.fleetId) {
       state.selected = null;
       loadRoles();
     }
@@ -133,11 +152,11 @@ function roleCase(role) {
     card('Role', field('Name', name), field('Description', description)),
     card(`Permissions`, h('p', { class: 'muted', text: '"admin" alone grants every scope in this fleet.' }), ticks),
     h('div', { class: 'row' }, save, h('span', { class: 'grow' }), remove),
-    !creating && membersCard(role),
+    !creating && membersCard(role, fleetId),
   ];
 }
 
-function membersCard(role) {
+function membersCard(role, fleetId) {
   const node = card('Members', loading('Loading members'));
   const mine = state.ticket;
   const names = h('textarea', { 'aria-label': 'Usernames to add', placeholder: 'Usernames to add: one per line, or separated by commas' });
@@ -151,7 +170,7 @@ function membersCard(role) {
     let added = 0;
     for (const username of wanted) {
       try {
-        await assign({ username }, role.role_id);
+        await assign(fleetId, { username }, role.role_id);
         added += 1;
         results.append(h('li', { class: 'ok-text', text: `Added ${username}` }));
       } catch (err) { results.append(h('li', { class: 'bad-text', text: `${username}: ${message(err)}` })); }
@@ -162,15 +181,15 @@ function membersCard(role) {
   });
   const draw = async () => {
     try {
-      const data = await api('roles.members', { fleetId: state.fleetId, roleId: role.role_id });
+      const data = await api('roles.members', { fleetId, roleId: role.role_id });
       if (mine !== state.ticket) return;
       const users = list(data?.users);
       node.replaceChildren(h('h3', { text: `Members (${users.length})` }),
         h('ul', { class: 'members' }, users.length ? users.map((user) => h('li', {}, h('span', { text: user.username ?? user.user_id }),
           h('small', { class: 'muted', text: `seen ${ago(user.last_login) || 'never'}` }),
           h('button', { type: 'button', text: 'Remove', onclick: async (event) => {
-            if (!(await confirmBox(`Remove ${user.username ?? user.user_id}?`, `They lose the ${role.role_name} role.`, 'Remove'))) return;
-            if (await act(event.target, () => api('roles.unassign', { fleetId: state.fleetId, roleId: role.role_id, userId: user.user_id }),
+            if (!(await confirmBox(`Remove ${user.username ?? user.user_id}?`, `They lose the ${role.role_name} role.`, 'Remove', true, adminWord(role)))) return;
+            if (await act(event.target, () => api('roles.unassign', { fleetId, roleId: role.role_id, userId: user.user_id }),
               `${user.username ?? user.user_id} removed from ${role.role_name}.`)) draw();
           } }))) : h('li', { class: 'muted', text: 'Nobody has this role.' })),
         field('Add players', names), h('div', { class: 'row' }, add), results);
@@ -186,6 +205,7 @@ function playerCase() {
   state.ticket += 1;
   drawQueue();
   const mine = state.ticket;
+  const fleetId = state.fleetId;
   const search = h('input', { type: 'search', placeholder: 'Search players in this fleet', 'aria-label': 'Search players', class: 'wide' });
   const found = h('ul', { class: 'members' });
   const detail = h('div');
@@ -193,12 +213,12 @@ function playerCase() {
     found.replaceChildren(h('li', {}, loading('Searching')));
     try {
       const query = search.value.trim();
-      const data = await api('player.listByFleet', { fleetId: state.fleetId, page_size: 20, page: 1, ...(query ? { search_string: query } : {}) });
+      const data = await api('player.listByFleet', { fleetId, page_size: 20, page: 1, ...(query ? { search_string: query } : {}) });
       if (mine !== state.ticket) return;
       const players = list(data?.items);
       found.replaceChildren(...(players.length ? players.map((player) => h('li', {}, h('span', { text: player.username ?? player.user_id }),
         h('small', { class: 'muted', text: `seen ${ago(player.last_login) || 'never'}` }),
-        h('button', { type: 'button', text: 'Roles…', onclick: () => playerRoles(player, detail, mine) })))
+        h('button', { type: 'button', text: 'Roles…', onclick: () => playerRoles(player, detail, mine, fleetId) })))
         : [h('li', { class: 'muted', text: 'No players found.' })]));
     } catch (err) { if (mine === state.ticket) found.replaceChildren(h('li', {}, failure(err))); }
   };
@@ -208,21 +228,21 @@ function playerCase() {
   run();
 }
 
-async function playerRoles(player, host, mine) {
+async function playerRoles(player, host, mine, fleetId) {
   const name = player.username ?? player.user_id;
   host.replaceChildren(card(name, loading('Loading roles')));
   try {
-    const held = await api('player.roles', { fleetId: state.fleetId, userId: player.user_id });
+    const held = await api('player.roles', { fleetId, userId: player.user_id });
     if (mine !== state.ticket) return;
-    const has = new Set(list(held?.roles).filter((role) => !role.fleet_id || role.fleet_id === state.fleetId).map((role) => role.role_id));
+    const has = new Set(list(held?.roles).filter((role) => !role.fleet_id || role.fleet_id === fleetId).map((role) => role.role_id));
     // Each tick is applied straight away, and undone on screen if the server refuses it.
     const ticks = state.roles.map((role) => {
       const box = h('input', { type: 'checkbox' });
       box.checked = has.has(role.role_id);
       box.addEventListener('change', async () => {
         const adding = box.checked;
-        const ok = await act(box, () => (adding ? assign(player, role.role_id)
-          : api('roles.unassign', { fleetId: state.fleetId, roleId: role.role_id, userId: player.user_id })),
+        const ok = await act(box, () => (adding ? assign(fleetId, player, role.role_id)
+          : api('roles.unassign', { fleetId, roleId: role.role_id, userId: player.user_id })),
         `${name} ${adding ? 'now has' : 'no longer has'} ${role.role_name}.`);
         if (!ok) box.checked = !adding;
       });
@@ -242,21 +262,29 @@ async function start() {
   select.hidden = keys.length < 2;
   if (!keys.length) {
     return $('case').replaceChildren(h('div', { class: 'empty' }, h('p', { text: 'Add an API key to start.' }),
-      h('button', { type: 'button', class: 'primary', text: 'Add an API key', onclick: () => manageKeys().then(start) })));
+      h('button', { type: 'button', class: 'primary', text: 'Add an API key', onclick: () => manageKeys().catch(report) })));
   }
   const fleets = await fillFleets($('fleet'));
   if (!fleets.length) return $('case').replaceChildren(h('p', { class: 'empty', text: 'This key cannot open any fleet.' }));
-  state.fleetId = $('fleet').value;
-  state.selected = null;
-  await loadRoles();
+  switchFleet();
 }
 const report = (err) => toast(message(err), 'bad');
+// Drops the old fleet's editor at once, so nothing can be written to it after the switch.
+function switchFleet() {
+  state.fleetId = $('fleet').value;
+  state.selected = null;
+  state.roles = [];
+  state.ticket += 1;
+  $('case').replaceChildren();
+  loadRoles().catch(report);
+}
 
-$('fleet').addEventListener('change', () => { state.fleetId = $('fleet').value; state.selected = null; loadRoles().catch(report); });
+$('fleet').addEventListener('change', switchFleet);
 $('filter').addEventListener('input', drawQueue);
 $('new-role').addEventListener('click', () => { state.selected = { role_id: null }; state.ticket += 1; drawQueue(); $('case').replaceChildren(...roleCase({})); });
 $('find-player').addEventListener('click', playerCase);
 $('reload').addEventListener('click', () => loadRoles(state.selected?.role_id).catch(report));
 $('settings').addEventListener('click', () => openSettings().catch(report));
 $('credential').addEventListener('change', (event) => { useKey(event.target.value); start().catch(report); });
+watchKeys(() => start().catch(report));
 start().catch(report);

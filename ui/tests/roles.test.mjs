@@ -45,8 +45,8 @@ test('parseNames drops repeats case-insensitively, keeping the first spelling', 
   assert.deepEqual(parseNames('Bob\nbob\nBOB\nann'), ['Bob', 'ann']);
 });
 
-// Roster's inline parseNames differs from classic's: it dedupes case-sensitively.
-const rosterParseNames = new Function(`return ${source('roster/main.js').match(/const parseNames = (.*);\n/)[1]}`)();
-test("roster's parseNames dedupes like classic's", { todo: 'bug: roster/main.js:37 keeps "Bob" and "bob" as two names' }, () => {
-  assert.deepEqual(rosterParseNames('Bob\nbob\nann'), parseNames('Bob\nbob\nann'));
+// Roster keeps its own copy of classic's parseNames; it must behave the same.
+const rosterParseNames = new Function(`${source('roster/main.js').match(/^function parseNames[\s\S]*?^}$/m)[0]}\nreturn parseNames;`)();
+test("roster's parseNames splits and dedupes like classic's", () => {
+  for (const text of ['Bob\nbob\nann', ' alice,bob;\tcarol\r\ndave\n\n, ', '']) assert.deepEqual(rosterParseNames(text), parseNames(text));
 });

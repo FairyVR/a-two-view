@@ -1,16 +1,13 @@
 // Mod Bench: work a fleet's report queue and bans. Every write is the same request classic
 // makes (which mirrors the official dashboard), and the server decides what this key may do.
-import { $, act, ago, api, confirmBox, fillFleets, h, list, loadKeys, manageKeys, message, openSettings, parseTime, prefs, toast, useKey }
+import { $, act, ago, api, card, confirmBox, failure, field, fillFleets, h, list, loadKeys, loading, manageKeys, message, openSettings, parseTime, prefs, toast, useKey, watchKeys }
   from './core.js';
 
 const DURATIONS = [[30, '30 min'], [60, '1 hour'], [1440, '1 day'], [10080, '7 days'], [43200, '30 days'], [-1, 'Permanent']];
 const active = (ban) => !ban.revoked && (!ban.expiration || parseTime(ban.expiration) > Date.now());
-const state = { fleetId: null, mode: 'reports', reports: [], bans: [], selected: null, ticket: 0 };
+// `errors` holds a failed queue read per mode, shown in the queue instead of an empty list.
+const state = { fleetId: null, mode: 'reports', reports: [], bans: [], errors: {}, selected: null, ticket: 0 };
 
-const loading = (label) => h('progress', { 'aria-label': label });
-const failure = (err) => h('p', { class: 'error', role: 'alert', text: err?.refused ? 'This key is not allowed to read this.' : message(err) });
-const card = (title, ...children) => h('section', { class: 'card' }, title && h('h3', { text: title }), ...children);
-const field = (label, input) => h('label', { class: 'field' }, label, input);
 const details = (pairs) => h('dl', {}, pairs.filter(([, v]) => v != null && v !== '').flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: String(v) })]));
 const banState = (ban) => (ban.revoked ? ['', 'Revoked'] : active(ban) ? ['active', 'Active'] : ['', 'Expired']);
 const expiry = (ban) => (ban.expiration ? `${active(ban) ? 'ends' : 'ended'} ${ago(ban.expiration)}` : 'permanent');
@@ -25,8 +22,9 @@ function shownItems() {
 }
 function drawQueue() {
   const items = shownItems();
-  $('count-reports').textContent = String(state.reports.length);
-  $('count-bans').textContent = String(state.bans.filter(active).length);
+  $('count-reports').textContent = state.errors.reports ? '!' : String(state.reports.length);
+  $('count-bans').textContent = state.errors.bans ? '!' : String(state.bans.filter(active).length);
+  if (state.errors[state.mode]) return $('queue').replaceChildren(h('li', {}, failure(state.errors[state.mode])));
   $('queue').replaceChildren(...(items.length ? items.map((item) => h('li', {}, h('button', {
     type: 'button', 'aria-current': String(idOf(item) === idOf(state.selected ?? {})), onclick: () => select(item),
   }, state.mode === 'reports'
@@ -64,7 +62,7 @@ async function loadQueue() {
   if (fleetId !== state.fleetId) return;
   state.reports = reports instanceof Error ? [] : list(reports?.items).sort((a, b) => (parseTime(b.created) || 0) - (parseTime(a.created) || 0));
   state.bans = bans instanceof Error ? [] : list(bans?.bans).sort((a, b) => (parseTime(b.timestamp) || 0) - (parseTime(a.timestamp) || 0));
-  for (const err of [reports, bans]) if (err instanceof Error) toast(message(err), 'bad');
+  state.errors = { reports: reports instanceof Error ? reports : null, bans: bans instanceof Error ? bans : null };
   setMode(state.mode);
 }
 
@@ -242,6 +240,9 @@ function select(item) {
   drawQueue();
   $('case').replaceChildren(...(item.report_id ? reportCase(item) : banCase(item)));
   $('case').scrollTop = 0;
+  // A short line for screen readers, not the whole case on every j/k.
+  const items = shownItems();
+  $('announce').textContent = `${item.report_id ? 'Report on' : 'Ban of'} ${item.reported_username ?? item.username ?? 'unknown player'}, ${items.findIndex((i) => idOf(i) === idOf(item)) + 1} of ${items.length}`;
 }
 
 // ── Start-up and controls ───────────────────────────────────────────────────────────────
@@ -253,7 +254,7 @@ async function start() {
   select.hidden = keys.length < 2;
   if (!keys.length) {
     return $('case').replaceChildren(h('div', { class: 'empty' }, h('p', { text: 'Add an API key to start.' }),
-      h('button', { type: 'button', class: 'primary', text: 'Add an API key', onclick: () => manageKeys().then(start) })));
+      h('button', { type: 'button', class: 'primary', text: 'Add an API key', onclick: () => manageKeys().catch(report) })));
   }
   const fleets = await fillFleets($('fleet'));
   if (!fleets.length) return $('case').replaceChildren(h('p', { class: 'empty', text: 'This key cannot open any fleet.' }));
@@ -281,4 +282,5 @@ document.addEventListener('keydown', (event) => {
   else return;
   event.preventDefault();
 });
+watchKeys(() => start().catch(report));
 start().catch(report);

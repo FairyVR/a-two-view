@@ -3,7 +3,7 @@ import { calls, reset } from './stub.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { api, credentialId, list, loadKeys, message, openableFleets, prefs, stationState, useKey } from '../modbench/core.js';
+import { allFleets, api, credentialId, list, loadKeys, message, openableFleets, prefs, stationState, useKey, watchKeys } from '../modbench/core.js';
 
 const ok = (data = {}) => ({ ok: true, status: 200, data });
 beforeEach(reset);
@@ -78,4 +78,82 @@ test('list and message are safe on junk', () => {
   assert.equal(message(new Error('x')), 'x');
   assert.equal(message('plain'), 'plain');
   assert.equal(message(undefined), 'undefined');
+});
+
+test('api turns a plain-string rejection from invoke into an Error', async () => {
+  calls.answer = async () => { throw 'no key stored'; };
+  const err = await api('fleet.get', { fleetId: 'f' }).catch((e) => e);
+  assert.ok(err instanceof Error);
+  assert.equal(err.message, 'no key stored');
+});
+
+const pages = (count) => async (_, { endpointId, params }) => (endpointId === 'fleet.list'
+  ? ok({ items: [{ fleet_id: `p${params.page}` }], page: { pages: count } }) : ok());
+
+test('allFleets pages through to the last page, past 20', async () => {
+  calls.answer = pages(25);
+  assert.equal((await allFleets()).length, 25);
+});
+
+test('allFleets stops at its hard limit with a message when pages never end', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] }); // the toast's removal timer
+  calls.answer = pages(Infinity);
+  assert.equal((await allFleets()).length, 1000);
+});
+
+test('openableFleets reuses a key\'s access answer within maxAgeMs, per key', async () => {
+  calls.answer = async (name, args) => (name === 'credentials_list' ? [{ id: 'k1' }, { id: 'k2' }] : pages(1)(name, args));
+  const fleetGets = () => calls.log.filter(([, a]) => a?.endpointId === 'fleet.get').length;
+  useKey('k1');
+  await loadKeys();
+  await openableFleets(60_000);
+  await openableFleets(60_000);
+  assert.equal(fleetGets(), 1);
+  await openableFleets(); // no maxAge: ask again
+  assert.equal(fleetGets(), 2);
+  useKey('k2');
+  await openableFleets(60_000);
+  assert.equal(fleetGets(), 3);
+});
+
+test('openableFleets asks about a fleet it has not seen even while the cache is fresh', async () => {
+  let count = 1;
+  calls.answer = async (_, { endpointId, params }) => (endpointId === 'fleet.list'
+    ? ok({ items: Array.from({ length: count }, (__, i) => ({ fleet_id: `n${i}` })), page: { pages: 1 } }) : ok());
+  useKey('k3');
+  await openableFleets(60_000);
+  count = 2;
+  assert.deepEqual((await openableFleets(60_000)).map((f) => f.fleet_id), ['n0', 'n1']);
+  assert.deepEqual(calls.log.filter(([, a]) => a?.endpointId === 'fleet.get').map(([, a]) => a.params.fleetId), ['n0', 'n1']);
+});
+
+test('openableFleets stores nothing when the key changes while it is asking', async () => {
+  calls.answer = async (_, { endpointId }) => {
+    if (endpointId === 'fleet.list') return ok({ items: [{ fleet_id: 's' }], page: { pages: 1 } });
+    useKey('k5'); // the user switches key while fleet.get is in flight
+    return { ok: false, status: 401, data: { error_name: 'Invalid Permissions' } };
+  };
+  useKey('k4');
+  await openableFleets(60_000);
+  useKey('k5');
+  calls.answer = pages(1);
+  assert.equal((await openableFleets(60_000)).length, 1);
+});
+
+test('watchKeys calls back only when the stored keys changed', async () => {
+  const handlers = [];
+  const saved = window.addEventListener;
+  window.addEventListener = (name, fn) => handlers.push(fn);
+  try {
+    calls.answer = async () => [{ id: 'k1' }];
+    await loadKeys();
+    let changed = 0;
+    watchKeys(() => { changed += 1; });
+    const fire = async () => { handlers.at(-1)(); await new Promise((r) => setImmediate(r)); };
+    await fire();
+    assert.equal(changed, 0);
+    calls.answer = async () => [{ id: 'k1' }, { id: 'k2' }];
+    await fire();
+    assert.equal(changed, 1);
+  } finally { window.addEventListener = saved; }
 });

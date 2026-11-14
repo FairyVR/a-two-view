@@ -61,3 +61,4 @@ dialog.confirm h2 { margin: 0 0 .5rem; font-size: 1.125rem; }
 .toast { max-width: 26rem; padding: .625rem .875rem; border-radius: 8px; background: var(--raise); border-left: 4px solid var(--ok); box-shadow: 0 6px 20px #0008; overflow-wrap: anywhere; }
 .toast.bad { border-left-color: var(--danger); }
 @media (max-width: 760px) { .body { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
