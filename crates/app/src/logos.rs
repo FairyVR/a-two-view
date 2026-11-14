@@ -5,10 +5,12 @@
 
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const MAX_BYTES: usize = 2 * 1024 * 1024;
+/// The most the cached data: URLs may take in all; past it, other fleets' images are dropped.
+const MAX_CACHE: usize = 64 * 1024 * 1024;
 const KINDS: [&str; 5] = [
     "image/png",
     "image/jpeg",
@@ -52,6 +54,19 @@ struct Entry {
     address: String,
     image: Option<String>,
     failed_at: Option<Instant>,
+    /// Held while this address is fetched, so callers asking at the same time share one fetch.
+    fetching: Arc<tauri::async_runtime::Mutex<()>>,
+}
+
+impl Entry {
+    fn new(address: String) -> Self {
+        Self {
+            address,
+            image: None,
+            failed_at: None,
+            fetching: Arc::default(),
+        }
+    }
 }
 
 pub struct Logos {
@@ -99,12 +114,7 @@ impl Logos {
                     match logo {
                         Some(logo) if entries.get(id).is_some_and(|e| e.address == logo) => {}
                         Some(logo) => {
-                            let entry = Entry {
-                                address: logo.to_string(),
-                                image: None,
-                                failed_at: None,
-                            };
-                            entries.insert(id.clone(), entry);
+                            entries.insert(id.clone(), Entry::new(logo.to_string()));
                         }
                         None => {
                             entries.remove(id);
@@ -120,6 +130,9 @@ impl Logos {
 
     /// The fleet's logo as a data: URL, or None if the API named none or it could not be fetched.
     pub async fn get(&self, fleet_id: &str) -> Option<String> {
+        let fetching = self.entries.lock().unwrap().get(fleet_id)?.fetching.clone();
+        // Waits for a fetch already under way, then finds its answer in the cache below.
+        let _fetching = fetching.lock().await;
         let address = {
             let entries = self.entries.lock().unwrap();
             let entry = entries.get(fleet_id)?;
@@ -130,13 +143,37 @@ impl Logos {
         };
         let image = fetch(&self.client, &address).await;
         // Use the answer only if the fleet still has this address: it may have changed meanwhile.
-        match self.entries.lock().unwrap().get_mut(fleet_id) {
+        let mut entries = self.entries.lock().unwrap();
+        match entries.get_mut(fleet_id) {
             Some(entry) if entry.address == address => {
                 entry.failed_at = image.is_none().then(Instant::now);
                 entry.image = image.clone();
-                image
             }
-            _ => None,
+            _ => return None,
+        }
+        trim(&mut entries, fleet_id, MAX_CACHE);
+        image
+    }
+}
+
+/// Drops other fleets' images until all of them fit in `cap` bytes. A dropped one is fetched
+/// again when asked for.
+// shortcut: drops whichever comes first, not the least recently used; fine while few fleets
+// have logos, upgrade if logos are seen being fetched over and over.
+fn trim(entries: &mut HashMap<String, Entry>, keep: &str, cap: usize) {
+    let mut total: usize = entries
+        .values()
+        .filter_map(|e| e.image.as_ref())
+        .map(String::len)
+        .sum();
+    for (id, entry) in entries.iter_mut() {
+        if total <= cap {
+            break;
+        }
+        if id != keep
+            && let Some(image) = entry.image.take()
+        {
+            total -= image.len();
         }
     }
 }
@@ -314,14 +351,11 @@ mod tests {
 
         // learn() only takes https addresses; the test server is http, so set the entry directly.
         let address = serve_once("content-type: image/gif\r\n", b"GIF89a").await;
-        logos.entries.lock().unwrap().insert(
-            "f".into(),
-            Entry {
-                address,
-                image: None,
-                failed_at: None,
-            },
-        );
+        logos
+            .entries
+            .lock()
+            .unwrap()
+            .insert("f".into(), Entry::new(address));
         let first = logos.get("f").await;
         assert_eq!(first.as_deref(), Some("data:image/gif;base64,R0lGODlh"));
         // The server answered once and is gone: this comes from the cache.
@@ -332,14 +366,11 @@ mod tests {
     async fn a_failed_fetch_is_remembered_and_a_new_address_resets_it() {
         let logos = Logos::new();
         let address = serve_once("content-type: text/html\r\n", b"<html>").await;
-        logos.entries.lock().unwrap().insert(
-            "f".into(),
-            Entry {
-                address,
-                image: None,
-                failed_at: None,
-            },
-        );
+        logos
+            .entries
+            .lock()
+            .unwrap()
+            .insert("f".into(), Entry::new(address));
         assert_eq!(logos.get("f").await, None);
         assert!(logos.entries.lock().unwrap()["f"].failed_at.is_some());
 
@@ -347,6 +378,38 @@ mod tests {
         let entries = logos.entries.lock().unwrap();
         assert_eq!(entries["f"].address, "https://i.imgur.com/new.png");
         assert!(entries["f"].failed_at.is_none() && entries["f"].image.is_none());
+    }
+
+    /// The test server answers one request only, so both callers get the image only if they
+    /// share the fetch.
+    #[tokio::test]
+    async fn callers_asking_at_once_share_one_fetch() {
+        let logos = Logos::new();
+        let address = serve_once("content-type: image/gif\r\n", b"GIF89a").await;
+        logos
+            .entries
+            .lock()
+            .unwrap()
+            .insert("f".into(), Entry::new(address));
+        let (a, b) = tokio::join!(logos.get("f"), logos.get("f"));
+        assert_eq!(a.as_deref(), Some("data:image/gif;base64,R0lGODlh"));
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn the_cache_drops_other_images_past_its_cap() {
+        let mut entries = HashMap::new();
+        for id in ["a", "b", "c"] {
+            let mut entry = Entry::new(String::new());
+            entry.image = Some("x".repeat(10));
+            entries.insert(id.to_string(), entry);
+        }
+        trim(&mut entries, "b", 25);
+        assert_eq!(entries.values().filter(|e| e.image.is_some()).count(), 2);
+        assert!(entries["b"].image.is_some(), "the new image stays");
+        trim(&mut entries, "b", 5);
+        assert!(entries["b"].image.is_some());
+        assert_eq!(entries.values().filter(|e| e.image.is_some()).count(), 1);
     }
 
     #[tokio::test]
