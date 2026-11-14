@@ -35,3 +35,12 @@ export async function saveEdits(current, edits, { save, remove }) {
   if (overridden.length) await remove(overridden);
   for (const key of gone) { delete current[key]; edits.delete(key); }
 }
+
+// The official dashboard restarts a station by setting config.manualResetTrigger to a random
+// "1".."1000". Setting the value it already has changes nothing, so skip `current` when known.
+export function restartValue(current, random = Math.random) {
+  const now = Number(current);
+  const known = Number.isInteger(now) && now >= 1 && now <= 1000;
+  const pick = 1 + Math.floor(random() * (known ? 999 : 1000));
+  return String(known && pick >= now ? pick + 1 : pick);
+}
