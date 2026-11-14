@@ -191,6 +191,65 @@ mod tests {
         assert!(!index.exists());
     }
 
+    #[test]
+    fn more_key_shapes() {
+        let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl";
+        assert_eq!(validate_key(jwt), Ok(jwt));
+        for bad in [
+            ".aaa.bbb",
+            "aaa.bbb.",
+            "aaa.bbb.ccc=",
+            "aaa.bbb.c+c",
+            "aaa.bbb.ccé",
+        ] {
+            assert!(validate_key(bad).is_err(), "{bad:?} should be rejected");
+        }
+    }
+
+    /// Packs read these through settings_get and credentials_list, so the names are a contract,
+    /// and a credential must never carry more than its id and label.
+    #[test]
+    fn what_packs_see_is_camel_case_and_holds_no_secret() {
+        let settings = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(
+            settings,
+            serde_json::json!({ "uiPack": "classic", "additionalOptions": false })
+        );
+        let credential = Credential {
+            id: "1a".into(),
+            label: "Main".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&credential).unwrap(),
+            serde_json::json!({ "id": "1a", "label": "Main" })
+        );
+    }
+
+    #[test]
+    fn unknown_ids_and_bad_labels_are_refused_without_the_keyring() {
+        let index = temp_file("unknown");
+        let stored = vec![Credential {
+            id: "1a".into(),
+            label: "Main".into(),
+        }];
+        write(&index, &stored).unwrap();
+        assert!(
+            !index.with_extension("tmp").exists(),
+            "temp file left behind"
+        );
+
+        let error = secret_for(&index, Some("2b")).unwrap_err();
+        assert!(error.contains("unknown key id"), "{error}");
+        assert!(remove_credential(&index, "2b").is_err());
+        assert!(add_credential(&index, &"x".repeat(65), "aaa.bbb.ccc").is_err());
+        assert_eq!(read::<Vec<Credential>>(&index).unwrap(), stored);
+
+        // A corrupt index is an error, never read as "no keys".
+        std::fs::write(&index, r#"{ "id": "1a" }"#).unwrap();
+        assert!(read::<Vec<Credential>>(&index).is_err());
+        assert!(secret_for(&index, None).is_err());
+    }
+
     /// Needs a desktop session with a keyring, so it is skipped in CI:
     /// `cargo test -p a2view -- --ignored keyring`
     #[test]

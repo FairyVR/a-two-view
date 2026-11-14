@@ -236,6 +236,69 @@ mod tests {
         assert!(!looks_like("image/svg+xml", b"just text"));
     }
 
+    #[test]
+    fn every_kind_checks_its_magic_bytes() {
+        assert!(looks_like("image/jpeg", b"\xff\xd8\xff\xe0"));
+        assert!(!looks_like("image/jpeg", b"\xff\xd8"));
+        assert!(looks_like("image/gif", b"GIF89a.."));
+        assert!(!looks_like("image/gif", b"GIF90a.."));
+        assert!(looks_like("image/webp", b"RIFF\0\0\0\0WEBPVP8 "));
+        assert!(!looks_like("image/webp", b"RIFF\0\0\0\0WAVEfmt "));
+        assert!(!looks_like("image/svg+xml", b"<html><body>"));
+        assert!(!looks_like("text/html", b"<svg>"));
+    }
+
+    #[tokio::test]
+    async fn unknown_fleets_get_no_logo_and_fetched_ones_are_kept() {
+        let logos = Logos::new();
+        assert_eq!(logos.get("nobody").await, None);
+
+        // learn() only takes https addresses; the test server is http, so set the entry directly.
+        let address = serve_once("content-type: image/gif\r\n", b"GIF89a").await;
+        logos.entries.lock().unwrap().insert(
+            "f".into(),
+            Entry {
+                address,
+                image: None,
+                failed_at: None,
+            },
+        );
+        let first = logos.get("f").await;
+        assert_eq!(first.as_deref(), Some("data:image/gif;base64,R0lGODlh"));
+        // The server answered once and is gone: this comes from the cache.
+        assert_eq!(logos.get("f").await, first);
+    }
+
+    #[tokio::test]
+    async fn a_failed_fetch_is_remembered_and_a_new_address_resets_it() {
+        let logos = Logos::new();
+        let address = serve_once("content-type: text/html\r\n", b"<html>").await;
+        logos.entries.lock().unwrap().insert(
+            "f".into(),
+            Entry {
+                address,
+                image: None,
+                failed_at: None,
+            },
+        );
+        assert_eq!(logos.get("f").await, None);
+        assert!(logos.entries.lock().unwrap()["f"].failed_at.is_some());
+
+        logos.learn(&json!({ "fleet_id": "f", "fleet_name": "F", "config": { "logo": "https://img.example/new.png" } }));
+        let entries = logos.entries.lock().unwrap();
+        assert_eq!(entries["f"].address, "https://img.example/new.png");
+        assert!(entries["f"].failed_at.is_none() && entries["f"].image.is_none());
+    }
+
+    #[tokio::test]
+    async fn oversized_images_are_refused() {
+        let client = reqwest::Client::new();
+        let mut big = b"\x89PNG\r\n\x1a\n".to_vec();
+        big.resize(MAX_BYTES + 1, 0);
+        let address = serve_once("content-type: image/png\r\n", big.leak()).await;
+        assert_eq!(fetch(&client, &address).await, None);
+    }
+
     async fn serve_once(head: &'static str, body: &'static [u8]) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}/logo", listener.local_addr().unwrap());

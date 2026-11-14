@@ -221,3 +221,42 @@ async fn live_get_routes() {
     std::fs::write(&out, serde_json::to_string_pretty(&shapes).unwrap()).unwrap();
     println!("shapes written to {}", out.display());
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The output file must hold no values: only field names and types.
+    #[test]
+    fn shape_keeps_names_and_types_but_no_values() {
+        let answer = json!({
+            "items": [{ "player_name": "Someone", "level": 3, "banned": false, "note": null }, {}],
+            "empty": [],
+        });
+        assert_eq!(
+            shape(&answer, 0),
+            json!({
+                "items": [{ "player_name": "string", "level": "number", "banned": "bool", "note": "null" }],
+                "empty": [],
+            })
+        );
+        let deep = json!([[[[[[[{ "a": 1 }]]]]]]]);
+        assert!(!shape(&deep, 0).to_string().contains("\"a\""));
+    }
+
+    #[test]
+    fn collect_ids_keeps_the_first_string_id_of_each_kind() {
+        let mut ids = BTreeMap::new();
+        collect_ids(
+            &json!({
+                "fleet_id": "f1",
+                "stations": [{ "station_id": "s1", "fleet_id": "f2" }, { "station_id": "s2" }],
+                "role_id": 7,
+            }),
+            &mut ids,
+        );
+        assert_eq!(ids.get("fleetId").map(String::as_str), Some("f1"));
+        assert_eq!(ids.get("stationId").map(String::as_str), Some("s1"));
+        assert!(!ids.contains_key("roleId"), "numbers are not ids");
+    }
+}

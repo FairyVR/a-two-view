@@ -91,7 +91,20 @@ mod tests {
             let (mut socket, _) = listener.accept().await.unwrap();
             let mut request = Vec::new();
             let mut buf = [0u8; 1024];
-            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+            let head_end = loop {
+                if let Some(i) = request.windows(4).position(|w| w == b"\r\n\r\n") {
+                    break i + 4;
+                }
+                let n = socket.read(&mut buf).await.unwrap();
+                request.extend_from_slice(&buf[..n]);
+            };
+            // Read the body too, when the client says it sent one.
+            let head = String::from_utf8_lossy(&request[..head_end]).to_lowercase();
+            let length: usize = head
+                .lines()
+                .find_map(|l| l.strip_prefix("content-length:"))
+                .map_or(0, |n| n.trim().parse().unwrap());
+            while request.len() < head_end + length {
                 let n = socket.read(&mut buf).await.unwrap();
                 request.extend_from_slice(&buf[..n]);
             }
@@ -170,6 +183,85 @@ mod tests {
         .unwrap_err();
         assert!(error.starts_with("Could not reach the API: "), "{error}");
         assert!(!error.contains("error sending request"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn writes_send_the_body_as_json() {
+        let (base, server) =
+            serve_once("HTTP/1.1 204 No Content\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+                .await;
+        let endpoint = a2view_core::find("station.config.set").unwrap();
+        let body = serde_json::json!({ "config.a.b": "true" });
+        let result = call(
+            &client(),
+            &base,
+            endpoint,
+            Some("aaa.bbb.ccc"),
+            &args(&[("stationId", "s1")]),
+            Some(&body),
+        )
+        .await
+        .unwrap();
+        assert!(result.ok);
+        // An empty body comes back as an empty string, not an error.
+        assert_eq!(result.data, Value::String(String::new()));
+        let request = server.await.unwrap();
+        assert!(
+            request.starts_with("post /v2/stations/s1/config "),
+            "{request}"
+        );
+        assert!(
+            request.contains("content-type: application/json"),
+            "{request}"
+        );
+        assert!(request.ends_with(r#"{"config.a.b":"true"}"#), "{request}");
+    }
+
+    /// canRead in the packs hides a section only on this exact answer, so it must arrive parsed.
+    #[tokio::test]
+    async fn a_permission_error_comes_back_as_parsed_json() {
+        let (base, _server) = serve_once(
+            "HTTP/1.1 401 Unauthorized\r\ncontent-length: 36\r\nconnection: close\r\n\r\n\
+             {\"error_name\":\"Invalid Permissions\"}",
+        )
+        .await;
+        let endpoint = a2view_core::find("fleet.list").unwrap();
+        let result = call(&client(), &base, endpoint, None, &args(&[]), None)
+            .await
+            .unwrap();
+        assert_eq!((result.ok, result.status), (false, 401));
+        assert_eq!(result.data["error_name"], "Invalid Permissions");
+    }
+
+    /// Fails before anything is sent (the base is unreachable anyway), and does not echo the key.
+    #[tokio::test]
+    async fn bad_keys_and_missing_params_fail_before_sending() {
+        let endpoint = a2view_core::find("station.get").unwrap();
+        let error = call(
+            &client(),
+            "http://127.0.0.1:1",
+            endpoint,
+            Some("aaa\nsecret"),
+            &args(&[("stationId", "s1")]),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            !error.contains("secret") && error.contains("invalid characters"),
+            "{error}"
+        );
+        let error = call(
+            &client(),
+            "http://127.0.0.1:1",
+            endpoint,
+            None,
+            &args(&[]),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert!(error.contains("stationId"), "{error}");
     }
 
     #[tokio::test]

@@ -387,6 +387,131 @@ mod tests {
         matches!(&result, Err(e) if e.contains("not allowed"))
     }
 
+    /// Invoke a command with JSON arguments from the bundled page in `window`.
+    fn invoke_with(
+        window: &WebviewWindow<MockRuntime>,
+        cmd: &str,
+        args: Value,
+    ) -> Result<Value, String> {
+        let request = InvokeRequest {
+            cmd: cmd.into(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: LOCAL.parse().unwrap(),
+            body: InvokeBody::Json(args),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        };
+        get_ipc_response(window, request)
+            .map(|body| body.deserialize::<Value>().unwrap())
+            .map_err(|e| e.to_string())
+    }
+
+    /// The command names between `start` and the next `]` in `src`, quoted or not.
+    fn names_after(src: &str, start: &str) -> std::collections::BTreeSet<String> {
+        src.split_once(start)
+            .unwrap_or_else(|| panic!("{start} not found"))
+            .1
+            .split(']')
+            .next()
+            .unwrap()
+            .split(',')
+            .map(|s| s.trim().trim_matches('"').to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    }
+
+    fn all_commands() -> std::collections::BTreeSet<String> {
+        names_after(include_str!("../build.rs"), ".commands(&[")
+    }
+
+    /// A command missing from build.rs escapes access control, so the two lists must agree,
+    /// and every capability must grant only commands that exist.
+    #[test]
+    fn command_lists_and_capabilities_agree() {
+        let handled = names_after(include_str!("main.rs"), "generate_handler![");
+        assert_eq!(handled, all_commands(), "generate_handler! vs build.rs");
+
+        let mut granted = std::collections::BTreeSet::new();
+        for file in [
+            include_str!("../capabilities/pack.json"),
+            include_str!("../capabilities/keys.json"),
+            include_str!("../capabilities/settings.json"),
+        ] {
+            let capability: Value = serde_json::from_str(file).unwrap();
+            for permission in capability["permissions"].as_array().unwrap() {
+                let name = permission.as_str().unwrap();
+                let command = name.strip_prefix("allow-").unwrap().replace('-', "_");
+                assert!(handled.contains(&command), "{name} grants no command");
+                granted.insert(command);
+            }
+        }
+        assert_eq!(granted, handled, "a command no window may call");
+    }
+
+    #[test]
+    fn the_dashboard_window_can_call_no_command_at_all() {
+        let app = app();
+        let dashboard = window(&app, "dashboard");
+        for cmd in all_commands() {
+            assert!(denied(invoke(&dashboard, &cmd, DASHBOARD_URL)), "{cmd}");
+            assert!(denied(invoke(&dashboard, &cmd, LOCAL)), "{cmd}");
+        }
+    }
+
+    /// settings_update is a pack command; only options_set may change the additional options.
+    #[test]
+    fn packs_cannot_turn_on_additional_options_through_settings_update() {
+        let app = app();
+        let main = window(&app, "main");
+        let result = invoke_with(
+            &main,
+            "settings_update",
+            serde_json::json!({ "patch": { "additionalOptions": true } }),
+        );
+        assert!(result.is_err() && !denied(result.clone()), "{result:?}");
+        let result = invoke_with(
+            &main,
+            "settings_update",
+            serde_json::json!({ "patch": { "uiPack": "no-such-pack" } }),
+        );
+        assert!(
+            matches!(&result, Err(e) if e.contains("unknown UI pack")),
+            "{result:?}"
+        );
+    }
+
+    /// These fail before any key is read or request is sent.
+    #[test]
+    fn endpoint_call_refuses_unknown_endpoints_and_odd_params() {
+        let app = app();
+        let main = window(&app, "main");
+        let result = invoke_with(
+            &main,
+            "endpoint_call",
+            serde_json::json!({ "endpointId": "no.such" }),
+        );
+        assert!(
+            matches!(&result, Err(e) if e.contains("unknown endpoint")),
+            "{result:?}"
+        );
+        for odd in [
+            Value::Null,
+            serde_json::json!([1]),
+            serde_json::json!({ "a": 1 }),
+        ] {
+            let result = invoke_with(
+                &main,
+                "endpoint_call",
+                serde_json::json!({ "endpointId": "fleet.get", "params": { "fleetId": odd } }),
+            );
+            assert!(
+                matches!(&result, Err(e) if e.contains("must be text")),
+                "{result:?}"
+            );
+        }
+    }
+
     #[test]
     fn bundled_windows_may_only_navigate_inside_the_bundle() {
         let url = |s: &str| s.parse::<tauri::Url>().unwrap();
