@@ -31,6 +31,12 @@ test('rolePlan matches by trimmed name in any case and compares permissions as s
   assert.deepEqual(rolePlan(null, null), []);
 });
 
+test('rolePlan sends nothing for a name either fleet holds twice', () => {
+  const twice = [{ role_name: 'Mod', permissions: [] }, { role_name: 'mod ', permissions: ['a'] }];
+  assert.deepEqual(rolePlan([{ role_name: 'Mod', permissions: ['a'] }], twice).map((row) => row.kind), ['ambiguous']);
+  assert.deepEqual(rolePlan(twice, []).map((row) => row.kind), ['ambiguous', 'ambiguous']);
+});
+
 test('validName follows classic: longer than 3, shorter than 25', () => {
   assert.equal(validName('abc'), false);
   assert.equal(validName('abcd'), true);

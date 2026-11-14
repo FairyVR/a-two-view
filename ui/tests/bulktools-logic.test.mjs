@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { RESTART, formatTemplate, outcome, parseNames, parseTemplate, plan } from '../bulktools/logic.js';
+import { RESTART, formatTemplate, outcome, parseNames, parseTemplate, plan, sameEdits } from '../bulktools/logic.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -55,4 +55,10 @@ test('parseNames splits on separators and drops duplicates in any case', () => {
 test('outcome tells refused from other errors', () => {
   assert.equal(outcome(Object.assign(new Error('x'), { refused: true }))[0], 'refused');
   assert.deepEqual(outcome(new Error('boom')), ['error', 'boom']);
+});
+
+test('sameEdits compares the writes two plans would send', () => {
+  assert.equal(sameEdits(new Map([['a', '1'], ['b', null]]), new Map([['b', null], ['a', '1']])), true);
+  assert.equal(sameEdits(new Map([['a', '1']]), new Map([['a', '2']])), false);
+  assert.equal(sameEdits(new Map([['a', null]]), new Map([['a', null], ['b', null]])), false);
 });

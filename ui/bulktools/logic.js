@@ -56,3 +56,6 @@ export function parseNames(text) {
 
 // A failed write as a result row: refused (401 Invalid Permissions) or error.
 export const outcome = (err) => (err?.refused ? ['refused', 'This key is not allowed to do this.'] : ['error', String(err?.message ?? err)]);
+
+// Two plans (Maps from plan()) hold the same writes.
+export const sameEdits = (a, b) => a.size === b.size && [...a].every(([key, value]) => b.has(key) && b.get(key) === value);

@@ -23,11 +23,15 @@ const norm = (name) => String(name ?? '').trim().toLowerCase();
 const same = (a, b) => a.length === b.length && a.every((p) => b.includes(p));
 
 // Each source role against the target's roles, matched by name (trimmed, any case):
-// 'create' when the target has none, 'update' when its permissions differ, 'same' otherwise.
+// 'create' when the target has none, 'update' when its permissions differ, 'same' otherwise,
+// and 'ambiguous' when either fleet has more than one role of that name (nothing is sent).
 export function rolePlan(sourceRoles, targetRoles) {
+  const named = (roles, role) => list(roles).filter((other) => norm(other.role_name) === norm(role.role_name));
   return list(sourceRoles).map((role) => {
     const permissions = [...new Set(list(role.permissions))];
-    const match = list(targetRoles).find((other) => norm(other.role_name) === norm(role.role_name));
+    const matches = named(targetRoles, role);
+    if (matches.length > 1 || named(sourceRoles, role).length > 1) return { role, permissions, kind: 'ambiguous', add: [], drop: [] };
+    const [match] = matches;
     if (!match) return { role, permissions, kind: 'create', add: permissions, drop: [] };
     const have = list(match.permissions);
     return { role, permissions, match, kind: same(permissions, have) ? 'same' : 'update',

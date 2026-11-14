@@ -19,7 +19,7 @@ td.pick { width: 2rem; }
 .changes .old { color: var(--muted); text-decoration: line-through; }
 .changes .del { color: #ffb4b4; }
 .pill.error, .pill.refused { background: color-mix(in srgb, var(--danger) 30%, transparent); color: #ffb8b8; }
-.pill.skip, .pill.same { color: var(--muted); }
+.pill.skip, .pill.same, .pill.ambiguous { color: var(--muted); }
 .pill.busy, .pill.update, .pill.change { background: color-mix(in srgb, var(--warn) 25%, transparent); color: #ffe2a6; }
 .pill.create, .pill.add { background: color-mix(in srgb, var(--accent) 25%, transparent); color: #c6dcff; }
 .pill.remove { background: color-mix(in srgb, var(--danger) 20%, transparent); color: #ffb8b8; }

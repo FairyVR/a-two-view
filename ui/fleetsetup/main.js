@@ -21,7 +21,7 @@ const pills = (permissions) => h('span', { class: 'perms' }, permissions.length 
 
 // A read names the fleet it was for, so a failure says which one.
 const read = (endpointId, fleetId, key) => api(endpointId, { fleetId }, undefined, key).catch((err) => { err.fleet = fleetName(fleetId); throw err; });
-const retry = (err) => card(null, err?.fleet ? h('p', { text: `Reading ${err.fleet}:` }) : null, failure(err), h('div', { class: 'row' }, button('Retry', draw)));
+const retry = (err) => card(null, err?.fleet ? h('p', { text: `Reading ${err.fleet}:` }) : null, failure(err), h('div', { class: 'row' }, button('Retry', () => draw())));
 
 function setBusy(on) {
   state.busy = on;
@@ -38,10 +38,12 @@ function planCard(steps, options) {
   const body = steps.map((step) => { step.cell = h('td', { text: 'Not sent yet' }); return h('tr', {}, h('td', { text: step.label }), h('td', {}, step.detail), step.cell); });
   return card('Dry run', h('p', { class: 'note', text: `Nothing has been sent. These go to ${fleetName(state.target)}:` }),
     h('table', {}, head('Step', 'Details', 'Result'), h('tbody', {}, body)),
-    h('div', { class: 'row' }, go, button('Compare again', draw)));
+    h('div', { class: 'row' }, go, button('Compare again', () => draw())));
 }
 async function runSteps(steps, { title, text, verb, danger, stopOnError }, go) {
   if (!(await confirmBox(title, text, verb, !!danger))) return;
+  // A key or fleet switch redraws the page; a question left open from before must not send.
+  if (!go.isConnected) return toast('The page changed while the question was open. Dry run again.', 'bad');
   setBusy(true);
   go.disabled = true;
   let failed = false;
@@ -54,6 +56,7 @@ async function runSteps(steps, { title, text, verb, danger, stopOnError }, go) {
     }
   } finally { setBusy(false); }
   toast(`${done} of ${plural(steps.length, 'step')} done.`, done === steps.length ? 'ok' : 'bad');
+  draw(go.closest('section')); // compare again from what the server now holds, keeping these results
 }
 
 // Source and target must be two different fleets this key can open.
@@ -65,13 +68,13 @@ function pairProblem() {
 const checkAll = (rows, on, after) => { for (const row of rows) if (!row.box.disabled) row.box.checked = on; after(); };
 
 // ── Fleet settings ──────────────────────────────────────────────────────────────────────
-async function configView(mine) {
+async function configView(mine, keep) {
   const { source, target } = state;
   const key = credentialId;
   const [from, to] = await Promise.all([read('fleet.config.get', source, key), read('fleet.config.get', target, key)]);
   if (mine !== state.ticket) return;
   const rows = configRows(configStrings(from), configStrings(to));
-  const plan = h('div');
+  const plan = h('div', {}, keep);
   const stale = () => plan.replaceChildren();
   const body = rows.map((row) => {
     row.box = h('input', { type: 'checkbox', 'aria-label': `Copy ${row.key}` });
@@ -111,21 +114,23 @@ async function configView(mine) {
 }
 
 // ── Roles ───────────────────────────────────────────────────────────────────────────────
-async function rolesView(mine) {
+async function rolesView(mine, keep) {
   const { source, target } = state;
   const key = credentialId;
   const [from, to] = await Promise.all([read('roles.list', source, key), read('roles.list', target, key)]);
   if (mine !== state.ticket) return;
   const rows = rolePlan(list(from?.roles), list(to?.roles));
-  const plan = h('div');
+  const plan = h('div', {}, keep);
   const stale = () => plan.replaceChildren();
   const body = rows.map((row) => {
-    row.box = h('input', { type: 'checkbox', 'aria-label': `Copy ${row.role.role_name ?? 'role'}`, disabled: row.kind === 'same' });
-    row.box.checked = row.kind !== 'same';
+    const fixed = row.kind === 'same' || row.kind === 'ambiguous';
+    row.box = h('input', { type: 'checkbox', 'aria-label': `Copy ${row.role.role_name ?? 'role'}`, disabled: fixed });
+    row.box.checked = !fixed;
     row.box.addEventListener('change', stale);
     const change = row.kind === 'update' ? [row.add.length ? `+ ${row.add.join(', ')}` : null, row.drop.length ? `− ${row.drop.join(', ')}` : null].filter(Boolean).join('  ') : '';
     return h('tr', {}, h('td', { class: 'pick' }, row.box), h('td', { text: row.role.role_name ?? row.role.role_id }), h('td', {}, pills(row.permissions)),
-      h('td', {}, h('span', { class: 'result' }, h('span', { class: `pill ${row.kind}`, text: row.kind === 'same' ? 'already matches' : row.kind }), change && h('span', { text: change }))));
+      h('td', {}, h('span', { class: 'result' }, h('span', { class: `pill ${row.kind}`, text: row.kind === 'same' ? 'already matches' : row.kind }),
+        row.kind === 'ambiguous' ? h('span', { text: 'More than one role has this name. Rename one first (Roster or Classic).' }) : change && h('span', { text: change }))));
   });
   const dry = button('Dry run', () => {
     const chosen = rows.filter((row) => row.box.checked);
@@ -164,13 +169,13 @@ async function rolesView(mine) {
 }
 
 // ── Branding (the target fleet) ─────────────────────────────────────────────────────────
-async function brandingView(mine) {
+async function brandingView(mine, keep) {
   const { target } = state;
   const key = credentialId;
   const [fleet, raw] = await Promise.all([read('fleet.get', target, key), read('fleet.config.get', target, key)]);
   if (mine !== state.ticket) return;
   const config = configStrings(raw);
-  const plan = h('div');
+  const plan = h('div', {}, keep);
   const name = h('input', { type: 'text', 'aria-label': 'Fleet name', maxlength: 24 });
   name.value = fleet?.fleet_name ?? '';
   const description = h('textarea', { rows: 4, 'aria-label': 'Fleet description', placeholder: 'Enter a message to the fleet.' });
@@ -183,8 +188,8 @@ async function brandingView(mine) {
     const picker = h('input', { type: 'color', 'aria-label': label });
     const sync = () => { picker.value = isColor(text.value) ? text.value : '#000000'; };
     sync();
-    text.addEventListener('input', () => { sync(); update(); });
-    picker.addEventListener('input', () => { text.value = picker.value; update(); });
+    text.addEventListener('input', () => { sync(); update(true); });
+    picker.addEventListener('input', () => { text.value = picker.value; update(true); });
     return { text, node: field(label, h('span', { class: 'colour' }, picker, text)) };
   };
   const primary = colour('Primary colour', 'primary_color');
@@ -203,8 +208,8 @@ async function brandingView(mine) {
   const previewMeta = h('p', { class: 'meta' });
   const preview = h('div', { class: 'preview', 'aria-label': 'Preview' }, h('div', { class: 'band' }), h('div', { class: 'inner' }, previewName, previewDesc, previewMeta));
   const nameProblem = h('p', { class: 'error', role: 'alert' });
-  function update() {
-    plan.replaceChildren();
+  function update(edited) {
+    if (edited) plan.replaceChildren(); // the first draw keeps the results of a save
     previewName.textContent = name.value || '(no name)';
     previewDesc.textContent = description.value;
     for (const [prop, input] of [['--from', primary.text], ['--to', secondary.text]]) {
@@ -254,14 +259,14 @@ async function brandingView(mine) {
 
 // ── Shell ───────────────────────────────────────────────────────────────────────────────
 const VIEWS = { config: configView, roles: rolesView, branding: brandingView };
-function draw() {
+function draw(keep = null) {
   if (state.busy) return;
   const mine = ++state.ticket;
   for (const tab of TABS) $(`tab-${tab}`).setAttribute('aria-pressed', String(state.tab === tab));
   const problem = state.tab !== 'branding' && pairProblem();
   if (problem) return $('case').replaceChildren(card(null, h('p', { text: problem })));
   $('case').replaceChildren(loading('Loading'));
-  VIEWS[state.tab](mine).then((nodes) => {
+  VIEWS[state.tab](mine, keep).then((nodes) => {
     if (nodes && mine === state.ticket) $('case').replaceChildren(h('fieldset', { class: 'work' }, nodes));
   }, (err) => { if (mine === state.ticket) $('case').replaceChildren(retry(err)); });
 }
@@ -298,7 +303,7 @@ for (const tab of TABS) $(`tab-${tab}`).addEventListener('click', () => { if (st
 for (const side of ['source', 'target']) {
   $(side).addEventListener('change', () => { state[side] = $(side).value; prefs.set(side, state[side]); draw(); });
 }
-$('reload').addEventListener('click', draw);
+$('reload').addEventListener('click', () => draw());
 $('settings').addEventListener('click', () => openSettings().catch(report));
 $('credential').addEventListener('change', (event) => { useKey(event.target.value); begin(); });
 watchKeys(() => { if (!state.busy) begin(); });

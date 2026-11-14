@@ -6,7 +6,7 @@
 import { $, api, card, confirmBox, credentialId, failure, field, fillFleets, h, list, loadKeys, loading, manageKeys, message, openSettings, prefs, stationState, toast, useKey, watchKeys }
   from './core.js';
 import { configStrings, saveEdits } from './config.js';
-import { formatTemplate, outcome, parseNames, parseTemplate, plan } from './logic.js';
+import { formatTemplate, outcome, parseNames, parseTemplate, plan, sameEdits } from './logic.js';
 
 const state = { fleetId: null, fleet: null, tab: prefs.get('tab') === 'people' ? 'people' : 'settings', busy: false,
   picked: new Set(), draft: '', names: '', roles: null, ticket: 0, loading: 0 };
@@ -77,11 +77,12 @@ function settingsView() {
   const copy = button('Copy its settings', async () => {
     copy.disabled = true;
     try {
-      text.value = state.draft = formatTemplate(await readConfig(from.value, credentialId));
+      const config = await readConfig(from.value, credentialId);
+      if (!text.isConnected) return; // the view was redrawn (fleet, key or tab changed) meanwhile
+      text.value = state.draft = formatTemplate(config);
       stale();
       toast('Copied the station\'s own settings (not the fleet\'s). Restart is never copied.');
-    } catch (err) { toast(err?.refused ? 'This key is not allowed to read that station\'s settings.' : message(err), 'bad'); }
-    copy.disabled = false;
+    } catch (err) { toast(err?.refused ? 'This key is not allowed to read that station\'s settings.' : message(err), 'bad'); } finally { copy.disabled = false; }
   });
   copy.disabled = !stations().length;
   const save = button('Save template', () => {
@@ -149,8 +150,8 @@ async function dryRun(mode, results) {
   const rows = await Promise.all(targets.map(async (target) => {
     try {
       const current = await readConfig(target.id, key);
-      return { ...target, edits: plan(current, target.wanted, mode === 'revert') };
-    } catch (err) { return { ...target, err }; }
+      return { ...target, key, edits: plan(current, target.wanted, mode === 'revert') };
+    } catch (err) { return { ...target, key, err }; }
   }));
   if (mine !== state.ticket) return;
   drawPlan(mode, rows, results);
@@ -183,34 +184,43 @@ async function run(mode, rows, go, results) {
     : 'Each station goes back to the settings in the snapshot: changed keys are set back and keys added since are removed.';
   const verb = mode === 'apply' ? 'Apply' : 'Revert';
   if (!(await confirmBox(`${verb} ${plural(changes, 'change')} on ${plural(rows.length, 'station')}?`, text, verb, mode !== 'apply'))) return;
-  const key = credentialId;
+  // The page may have been redrawn for another key or fleet while the question was open.
+  const { key } = rows[0];
+  if (!go.isConnected || credentialId !== key) return toast('The page changed while the question was open. Dry run again.', 'bad');
   setBusy(true);
   go.disabled = true;
   try {
     for (const row of rows) mark(row, 'busy', 'Reading');
-    // Read again: the dry run may be minutes old, and the snapshot must be what is there now.
+    // Read again: the dry run may be minutes old. Only what it showed is sent; a station that
+    // changed since is left alone until another dry run shows its new plan.
     const now = await Promise.all(rows.map((row) => readConfig(row.id, key).catch((err) => err)));
-    if (mode === 'apply') {
+    const ready = rows.filter((row, index) => {
+      if (now[index] instanceof Error) { mark(row, ...outcome(now[index])); return false; }
+      row.now = now[index];
+      const edits = plan(row.now, row.wanted, mode === 'revert');
+      if (!edits.size) { mark(row, 'skip', 'Already matches'); return false; }
+      if (!sameEdits(edits, row.edits)) { mark(row, 'skip', 'Changed since the dry run. Dry run again.'); return false; }
+      return true;
+    });
+    // The snapshot is replaced only when something will be written, so a run that changes
+    // nothing never loses the previous way back.
+    if (mode === 'apply' && ready.length) {
       const snapshot = { at: Date.now(), fleetId: state.fleetId, fleetName: state.fleet?.fleet_name ?? null, stations: {} };
-      rows.forEach((row, index) => { if (!(now[index] instanceof Error)) snapshot.stations[row.id] = { name: row.name, config: now[index] }; });
+      for (const row of ready) snapshot.stations[row.id] = { name: row.name, config: { ...row.now } };
       if (!store.write('snapshot', snapshot)) {
-        for (const row of rows) mark(row, 'skip', 'Not applied');
+        for (const row of ready) mark(row, 'skip', 'Not applied');
         return toast('The snapshot could not be saved on this computer, so nothing was applied.', 'bad');
       }
     }
     let done = 0;
-    for (const [index, row] of rows.entries()) {
-      if (now[index] instanceof Error) { mark(row, ...outcome(now[index])); continue; }
-      const edits = plan(now[index], row.wanted, mode === 'revert');
-      if (!edits.size) { mark(row, 'skip', 'Already matches'); continue; }
-      const count = edits.size;
+    for (const row of ready) {
       mark(row, 'busy', 'Saving');
       try {
-        await saveEdits(now[index], edits, {
+        await saveEdits(row.now, new Map(row.edits), {
           save: (set) => api('station.config.set', { stationId: row.id }, set, key),
           remove: (keys) => api('station.config.delete', { stationId: row.id }, keys, key),
         });
-        mark(row, 'ok', `${plural(count, 'change')} saved`);
+        mark(row, 'ok', `${plural(row.edits.size, 'change')} saved`);
         done += 1;
       } catch (err) { mark(row, ...outcome(err)); }
     }
@@ -311,6 +321,7 @@ function peopleView() {
 }
 
 function drawPeople(rows, job, results) {
+  job.key = credentialId;
   const body = rows.map((row) => { row.cell = h('td', { text: 'Not sent yet' }); return h('tr', {}, h('td', { text: row.name }), h('td', { text: job.title }), row.cell); });
   const go = button(`${job.verb}: ${plural(rows.length, 'player')}`, () => runPeople(rows, job, go, again), job.verb === 'Ban' ? 'danger' : 'primary');
   const again = button('Retry failed', () => runPeople(rows.filter((row) => row.kind === 'error'), job, go, again));
@@ -323,7 +334,9 @@ function drawPeople(rows, job, results) {
 async function runPeople(rows, job, go, again) {
   if (!rows.length) return;
   if (!(await confirmBox(`${job.verb}: ${plural(rows.length, 'player')}?`, `${job.detail} Each name is sent one at a time.`, job.verb, job.verb === 'Ban'))) return;
-  const key = credentialId;
+  // The page may have been redrawn for another key or fleet while the question was open.
+  const { key } = job;
+  if (!go.isConnected || credentialId !== key) return toast('The page changed while the question was open. Dry run again.', 'bad');
   setBusy(true);
   go.disabled = true; again.disabled = true;
   try {
