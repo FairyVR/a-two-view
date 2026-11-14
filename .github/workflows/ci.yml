@@ -30,3 +30,17 @@ jobs:
       - run: cargo test
       - name: Vault endpoint reference is up to date
         run: cargo run -q -p a2view-core --example gen_docs | diff - A2-View-Vault/API/Endpoints.md
+
+  # The shell builds and its tests pass on the other desktop targets too (no WebKit needed there).
+  test-other-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-latest joins once PR #16 (icon.ico) is merged
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test

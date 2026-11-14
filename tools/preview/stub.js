@@ -36,12 +36,12 @@
       [...new URLSearchParams(key.slice(endpointId.length + 1))].every(([name, value]) => String(given[name]) === value));
     const fixture = fixtures[specific ?? endpointId];
     if (endpoint.method !== 'GET') note(`${endpoint.method} ${endpointId} ${JSON.stringify(given)} ${body === undefined || body === null ? '' : JSON.stringify(body)}`);
-    if (fixture === undefined && endpoint.method === 'GET') {
-      return { ok: false, status: 404, data: { detail: `No preview fixture for ${endpointId}` }, durationMs: 1 };
-    }
     // ?deny=roles.list,events.fleet makes those endpoints refuse, to see what a weaker key sees.
     if ((new URLSearchParams(location.search).get('deny') ?? '').split(',').includes(endpointId)) {
       return { ok: false, status: 401, data: { error_name: 'Invalid Permissions', detail: 'Preview: denied by ?deny' }, durationMs: 1 };
+    }
+    if (fixture === undefined && endpoint.method === 'GET') {
+      return { ok: false, status: 404, data: { detail: `No preview fixture for ${endpointId}` }, durationMs: 1 };
     }
     // A fixture like { "__status": 401, "body": {...} } answers with that error instead.
     if (fixture?.__status) return { ok: false, status: fixture.__status, data: structuredClone(fixture.body ?? null), durationMs: 1 };
@@ -67,7 +67,9 @@
     // ?options turns the additional options on, as the app's settings window would.
     settings_get: async () => ({ uiPack: pack, additionalOptions: new URLSearchParams(location.search).has('options') }),
     settings_open: async () => note('settings_open (opens the app settings window in the app)'),
-    options_set: async ({ additionalOptions }) => { note(`options_set ${additionalOptions} (the settings window only)`); return { additionalOptions }; },
+    options_set: async ({ additionalOptions }) => { note(`options_set ${additionalOptions}`); return { additionalOptions }; },
+    credential_add: async ({ label }) => { note(`credential_add "${label}" (the key itself is not shown)`); return { id: 'preview-added', label }; },
+    credential_remove: async ({ id }) => note(`credential_remove ${id}`),
     settings_update: async ({ patch }) => {
       if (patch?.uiPack) location.href = `/${patch.uiPack}/index.html`;
       return { uiPack: patch?.uiPack ?? pack };
@@ -75,9 +77,16 @@
     ui_packs_list: async () => (await data).packs,
     dashboard_open: async () => note('dashboard_open (opens the official site in the app)'),
   };
+  // Each page may call only what its window's capability file grants (preview.py reads them):
+  // packs run in "main", and ui/_app/keys.html and settings.html are the "keys" and "settings" windows.
+  const windowLabel = pack === '_app' ? location.pathname.split('/').pop().replace(/\.html$/, '') : 'main';
   window.__TAURI__ = {
     core: {
-      invoke: (name, args) => (commands[name] ? commands[name](args ?? {}) : Promise.reject(`${name} is not allowed`)),
+      invoke: async (name, args) => {
+        const { grants } = await data;
+        if (!(grants[windowLabel] ?? []).includes(name) || !Object.hasOwn(commands, name)) throw `${name} is not allowed`;
+        return commands[name](args ?? {});
+      },
     },
   };
 
@@ -88,7 +97,8 @@
   const steps = (query.get('do') ?? '').split(';;').filter(Boolean);
   if (steps.length || query.has('settle')) {
     const hold = document.createElement('script');
-    hold.src = `/__preview/wait?${1200 + steps.length * 500}`;
+    // Each step can take up to 2s finding its element plus 150ms, so hold for the worst case.
+    hold.src = `/__preview/wait?${1200 + steps.length * 2300}`;
     document.head.append(hold);
   }
   window.addEventListener('DOMContentLoaded', async () => {

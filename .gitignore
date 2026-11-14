@@ -23,6 +23,9 @@ __pycache__/
 # Ruflo local secrets and runtime data
 .env.local
 .env.*.local
-.claude-flow/data/
-.claude-flow/logs/
-.claude-flow/sessions/
+# Everything ruflo writes at run time (databases, pid, metrics, sessions, machine paths);
+# its init-time config stays visible.
+.swarm/
+.claude-flow/*
+!.claude-flow/config.yaml
+!.claude-flow/CAPABILITIES.md

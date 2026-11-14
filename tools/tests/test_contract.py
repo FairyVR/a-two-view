@@ -1,6 +1,7 @@
 """Text checks that keep the preview tools in step with the app: commands, fixtures, check-js.sh."""
 import json
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -55,13 +56,14 @@ class Commands(unittest.TestCase):
             with self.subTest(pack=pack):
                 self.assertLessEqual(invoked(pack), allowed)
 
-    def test_stub_covers_every_pack_command(self):
-        self.assertLessEqual(granted("pack"), stub_commands())
+    def test_stub_covers_every_granted_command(self):
+        for capability in ("pack", "keys", "settings"):
+            with self.subTest(capability=capability):
+                self.assertLessEqual(granted(capability), stub_commands())
 
-    @unittest.skip("bug: stub.js offers options_set to every page, but capabilities/pack.json does not "
-                   "grant it, so a pack that calls it works in preview and fails in the app")
-    def test_stub_offers_packs_nothing_extra(self):
-        self.assertLessEqual(stub_commands(), granted("pack"))
+    def test_stub_gates_commands_by_window_grants(self):
+        # The stub may hold handlers for every window, so it must check the page's grants before calling one.
+        self.assertRegex(text("tools/preview/stub.js"), r"grants\[windowLabel\].*\.includes\(name\)")
 
 
 class Fixtures(unittest.TestCase):
@@ -95,8 +97,6 @@ class Fixtures(unittest.TestCase):
                 with self.subTest(key=key):
                     self.assertIsInstance(value["__status"], int)
 
-    @unittest.skip("gap: fleet.stations (classic/lib.js TAB_READS) has no fixture; preview answers 404, "
-                   "which canRead treats as allowed, so the stations tab probe is never really exercised")
     def test_every_read_a_pack_names_has_a_fixture(self):
         names = set()
         for file in (REPO / "ui").rglob("*.js"):
@@ -108,11 +108,14 @@ class Fixtures(unittest.TestCase):
 
 
 class CheckJs(unittest.TestCase):
-    def test_every_ui_script_is_checked(self):
-        globs = re.findall(r"\b((?:ui|tools)/[\w./*-]+\.js)\b", text("tools/check-js.sh"))
-        checked = {p for g in globs for p in REPO.glob(g)}
-        scripts = set((REPO / "ui").rglob("*.js")) | {REPO / "tools/preview/stub.js"}
-        self.assertEqual(sorted(str(p.relative_to(REPO)) for p in scripts - checked), [])
+    def test_every_ui_script_is_checked_in_the_right_mode(self):
+        out = subprocess.run(["sh", "tools/check-js.sh", "--list"], cwd=REPO, capture_output=True, text=True, check=True)
+        listed = {file: mode for mode, file in (line.split(" ", 1) for line in out.stdout.splitlines())}
+        scripts = set((REPO / "ui").rglob("*.js")) | set((REPO / "ui/tests").glob("*.mjs")) | {REPO / "tools/preview/stub.js"}
+        self.assertEqual(sorted(str(p.relative_to(REPO)) for p in scripts), sorted(listed))
+        self.assertEqual(listed["ui/classic/main.js"], "module")
+        self.assertEqual(listed["ui/explorer/main.js"], "classic")
+        self.assertEqual(listed["ui/_app/keys.js"], "classic")
 
 
 if __name__ == "__main__":

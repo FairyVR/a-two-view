@@ -64,8 +64,6 @@ class Read(unittest.TestCase):
         self.assertIn("imports: ['store']", out)
         self.assertIn('<div class="card"><h2>Stations</h2>', out)
 
-    @unittest.skip("bug: templates() regex does not pair the opening and closing quote and lets quotes "
-                   "inside, so a short string like \"<b>x</b>\" runs on into the following code")
     def test_template_stops_at_its_own_quote(self):
         self.assertNotIn("api.GET", self.run_out(read.templates, ["29"]))
 
@@ -80,21 +78,15 @@ class Read(unittest.TestCase):
     def test_calls_all_names(self):
         self.assertEqual(len(self.run_out(read.calls, []).splitlines()), 3)
 
-    @unittest.skip('bug: calls() counts brackets inside string literals, so body:{reason:"sorry :)"} '
-                   "is cut short; the options shown can be truncated or run past the call")
     def test_calls_ignore_brackets_in_strings(self):
         out = self.run_out(read.calls, ["29"]).splitlines()
         self.assertTrue(out[1].endswith('{body:{reason:"sorry :)"}}'))
 
-    @unittest.skip("bug: files() calls iterdir() on nodes/, chunks/ and entry/ without checking they "
-                   "exist, so a partial download raises FileNotFoundError")
     def test_missing_subfolder(self):
         (read.ROOT / "chunks/store.abc.js").unlink()
         (read.ROOT / "chunks").rmdir()
         self.assertEqual(len(list(read.files([]))), 3)
 
-    @unittest.skip("bug: routes() regex accepts at most one nested array, so a SvelteKit route with "
-                   "layouts and error pages ([5,[0],[1]]) is silently dropped")
     def test_route_with_error_array(self):
         (read.ROOT / "entry/app.x1.js").write_text('const d={"/":[2],"/x":[5,[0],[1]]};')
         self.assertIn("/x", self.run_out(read.routes))

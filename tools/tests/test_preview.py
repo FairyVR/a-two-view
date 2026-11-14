@@ -36,6 +36,13 @@ class Data(unittest.TestCase):
         self.assertNotIn("_app", ids)
         self.assertTrue(all("id" in entry and "path" in entry for entry in got["registry"]))
 
+    def test_grants_follow_the_capability_files(self):
+        grants = preview.data()["grants"]
+        self.assertIn("endpoint_call", grants["main"])
+        self.assertNotIn("options_set", grants["main"])
+        self.assertIn("options_set", grants["settings"])
+        self.assertIn("credential_add", grants["keys"])
+
 
 class Server(unittest.TestCase):
     @classmethod
@@ -101,14 +108,10 @@ class Server(unittest.TestCase):
         self.assertEqual(self.request("/pack/")[0], 404)
         self.assertEqual(self.request("/")[0], 404)
 
-    @unittest.skip("bug: do_HEAD is not overridden, so HEAD skips the symlink/folder checks in do_GET "
-                   "and answers 200 with the outside file's size (headers only, no body)")
     def test_head_follows_the_same_rules(self):
         self.assertEqual(self.request("/pack/link.txt", "HEAD")[0], 404)
         self.assertEqual(self.request("/pack/", "HEAD")[0], 404)
 
-    @unittest.skip("bug: /__preview/wait?<not a number> or a negative number raises in do_GET "
-                   "(int() / time.sleep ValueError); the connection drops with a traceback instead of a 400")
     def test_wait_rejects_bad_input(self):
         self.assertEqual(self.request("/__preview/wait?abc")[0], 400)
         self.assertEqual(self.request("/__preview/wait?-5")[0], 400)
