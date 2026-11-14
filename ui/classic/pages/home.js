@@ -1,9 +1,35 @@
 // "/" : the fleet picker.
-import { api, canRead, failure, fleetLogo, h, icon, invoke, list, loadingBar, pager, prefs, refreshButton, rerender, show, statusChip, toggle }
+import { api, canRead, dialog, failure, fleetLogo, h, icon, invoke, list, loadingBar, pager, prefs, refresh, refreshButton, rerender, show, statusChip, toggle }
   from '../lib.js';
 
 let page = 1;
 export const resetHome = () => { page = 1; };
+
+// The official fleet picker's "Create New Fleet" (fleet.create). Always offered: the server decides.
+// A new fleet's id, if the answer carries one, opens it; otherwise the list is asked again.
+const createFleet = () => dialog('Create New Fleet', (close) => {
+  const name = h('input', { class: 'input', type: 'text', required: true, placeholder: 'Enter fleet name...' });
+  const status = h('div');
+  const go = h('button', { class: 'btn ghost-primary', type: 'submit', text: 'Create Fleet' });
+  const submit = async (event) => {
+    event.preventDefault();
+    go.disabled = true;
+    try {
+      const made = await api('fleet.create', {}, { fleet_name: name.value.trim() });
+      close();
+      if (typeof made?.fleet_id === 'string' && made.fleet_id) location.hash = `#/fleets/${encodeURIComponent(made.fleet_id)}`;
+      else refresh();
+    } catch (err) {
+      status.replaceChildren(failure(err));
+      go.disabled = false;
+    }
+  };
+  return h('form', { class: 'form', onsubmit: submit },
+    h('p', { text: 'This creates a new fleet in the dashboard. You can then hook it up to an actual game server.' }),
+    h('label', { class: 'field' }, 'Fleet Name', name),
+    status,
+    h('footer', {}, h('button', { class: 'btn filled-surface', type: 'button', text: 'Cancel', onclick: close }), go));
+});
 
 export default async function home({ fresh }) {
   const onlineOnly = prefs.get('onlineFleets') === '1';
@@ -23,7 +49,9 @@ export default async function home({ fresh }) {
     h('div', { class: 'toolbar' },
       h('div', { class: 'toolbar' }, toggle('Only show online fleets', 'onlineFleets', firstPage),
         toggle('Only fleets this key can open', 'myFleets', firstPage, true)),
-      refreshButton()),
+      h('div', { class: 'toolbar' },
+        h('button', { class: 'btn ghost-primary', type: 'button', onclick: createFleet }, 'Create new Fleet', icon('plus')),
+        refreshButton())),
     loading,
     h('table', { class: 'table interactive' },
       h('thead', {}, h('tr', {},
