@@ -10,7 +10,7 @@ beforeEach(reset);
 
 test('every pack carries the same core.js', () => {
   const read = (pack) => readFileSync(new URL(`../${pack}/core.js`, import.meta.url), 'utf8');
-  for (const pack of ['pocket', 'roster', 'stationcontrol', 'wallboard']) assert.equal(read(pack), read('modbench'), `${pack}/core.js drifted`);
+  for (const pack of ['bulktools', 'fleetsetup', 'pocket', 'roster', 'stationcontrol', 'wallboard']) assert.equal(read(pack), read('modbench'), `${pack}/core.js drifted`);
 });
 
 test('api marks only 401 "Invalid Permissions" as refused', async () => {

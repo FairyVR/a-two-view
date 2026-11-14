@@ -52,5 +52,11 @@
       "page_size": 1,
       "total_items": 1
     }
+  },
+  "fleet.config.get?fleetId=f-3": {
+    "is_public": "false",
+    "primary_color": "#22aa66",
+    "config.player.brakeStrength": "450",
+    "config.old.setting": "1"
   }
 }

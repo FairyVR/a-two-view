@@ -1,8 +1,8 @@
 {
   "fleet.list": {
     "page": {
-      "total_items": 2,
-      "item_count": 2,
+      "total_items": 3,
+      "item_count": 3,
       "page_size": 32,
       "page": 1,
       "pages": 1
@@ -52,6 +52,12 @@
             "created": "2026-11-11T23:50:00Z"
           }
         ]
+      },
+      {
+        "fleet_id": "f-3",
+        "fleet_name": "Nova",
+        "config": null,
+        "stations": []
       }
     ]
   },
@@ -104,5 +110,15 @@
       "error_name": "Invalid Permissions",
       "detail": "Preview: this key lacks the permission."
     }
+  },
+  "fleet.get?fleetId=f-3": {
+    "fleet_id": "f-3",
+    "fleet_name": "Nova",
+    "created": "2026-11-01T10:00:00Z",
+    "config": {
+      "primary_color": "#22aa66",
+      "is_public": "false"
+    },
+    "stations": []
   }
 }

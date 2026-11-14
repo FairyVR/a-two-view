@@ -1,0 +1,14 @@
+.perms { display: flex; flex-wrap: wrap; gap: .25rem; }
+.perms .pill { font-family: ui-monospace, monospace; }
+.colour { display: flex; gap: .5rem; align-items: center; }
+.colour input[type="color"] { width: 2.75rem; height: 2.25rem; padding: .125rem; }
+.switches { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.preview { border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--raise); }
+.preview .band { height: .5rem; background: linear-gradient(90deg, var(--from, #555c68), var(--to, #555c68)); }
+.preview .inner { padding: 1rem 1.125rem; display: grid; gap: .5rem; }
+.preview .name { margin: 0; font-size: 1.75rem; font-weight: 800; overflow-wrap: anywhere;
+  background: linear-gradient(90deg, var(--from, var(--text)), var(--to, var(--text))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.preview .desc { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.preview .meta { margin: 0; color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere; }
+.card { align-content: start; }
+.error:empty { display: none; }

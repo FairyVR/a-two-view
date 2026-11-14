@@ -232,5 +232,18 @@
         "ban": []
       }
     ]
+  },
+  "roles.list?fleetId=f-3": {
+    "roles": [
+      {
+        "role_id": "r-31",
+        "fleet_id": "f-3",
+        "role_name": "moderator",
+        "role_description": "",
+        "permissions": [
+          "user_ban:write"
+        ]
+      }
+    ]
   }
 }
