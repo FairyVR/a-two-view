@@ -1,5 +1,5 @@
 /* Classic: the look of the official A2 station dashboard (its "a2-theme", dark mode).
-   Values come from vault/Design/Theme Tokens.md. Colours are "r g b" triplets so they
+   Values come from A2-View-Vault/Design/Theme Tokens.md. Colours are "r g b" triplets so they
    can take an alpha: rgb(var(--primary-500) / .2). */
 :root {
   color-scheme: dark;
@@ -139,5 +139,10 @@ progress:indeterminate { background: linear-gradient(90deg, rgb(var(--primary-50
 .i-refresh { --i: url(icons/refresh.svg); }
 .i-stadium { --i: url(icons/stadium.svg); }
 .i-cog { --i: url(icons/cog.svg); }
+.i-shield-lock-outline { --i: url(icons/shield-lock-outline.svg); }
 .i-plus { --i: url(icons/plus.svg); }
 .i-application-braces-outline { --i: url(icons/application-braces-outline.svg); }
+.privacy-note { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; font-size: .875rem; color: rgb(var(--surface-400)); }
+.privacy-note .icon { color: rgb(var(--success-500)); }
+.privacy-note button { padding: 0; border: 0; background: none; font: inherit; color: rgb(var(--primary-500)); cursor: pointer; }
+.privacy-note button:hover { text-decoration: underline; }

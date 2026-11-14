@@ -34,8 +34,25 @@ function confirmed(button, idleLabel, armedLabel) {
   return false;
 }
 
-let registry = [];
+let registry = []; // what the list shows: the full registry less the hidden endpoints
+let fullRegistry = [];
 let current = null;
+
+// Hard-to-undo endpoints show only with the additional options on, as in classic: delete
+// fleet, delete station, and station.update (classic's Move Station). The app refuses
+// apiKeys.* for packs, so they never show.
+const OPTIONAL = new Set(['fleet.delete', 'station.delete', 'station.update']);
+async function applySettings() {
+  const settings = await invoke('settings_get');
+  registry = fullRegistry.filter((e) => !e.id.startsWith('apiKeys.') && (settings.additionalOptions || !OPTIONAL.has(e.id)));
+  if (current && !registry.includes(current)) {
+    current = null;
+    $('call').hidden = true;
+    $('empty').hidden = false;
+  }
+  renderList();
+  return settings;
+}
 
 function setStatus(text, bad) {
   $('status').textContent = text;
@@ -146,9 +163,9 @@ async function start() {
     invoke('ui_packs_list'),
     invoke('settings_get'),
   ]);
-  registry = list;
+  fullRegistry = list;
   $('pack').replaceChildren(...packs.map((pack) => option(pack.id, pack.name, pack.id === settings.uiPack)));
-  renderList();
+  await applySettings();
   await loadCredentials();
 }
 
@@ -157,5 +174,6 @@ $('call').addEventListener('submit', send);
 $('keys').addEventListener('click', () => invoke('credentials_manage').catch(report));
 $('settings').addEventListener('click', () => invoke('settings_open').catch(report));
 $('pack').addEventListener('change', (e) => invoke('settings_update', { patch: { uiPack: e.target.value } }).catch(report));
-window.addEventListener('focus', () => loadCredentials().catch(report));
+// Keys and the additional options change in app windows, so look again on focus.
+window.addEventListener('focus', () => Promise.all([loadCredentials(), applySettings()]).catch(report));
 start().catch(report);

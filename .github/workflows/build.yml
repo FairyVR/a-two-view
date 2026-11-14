@@ -1,0 +1,44 @@
+name: Build installers
+
+# Manual only (Actions > Build installers > Run workflow). Builds unsigned installers for
+# Windows, macOS and Linux and keeps them as workflow artifacts, which only people with access
+# to this repository can download. Nothing is published or released.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundles: nsis
+          - os: macos-latest
+            bundles: app,dmg
+          # The oldest supported Ubuntu, so the AppImage runs on older Linux systems too.
+          - os: ubuntu-22.04
+            bundles: deb,appimage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf
+      - name: Install the Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Build installers
+        working-directory: crates/app
+        shell: bash
+        # Bundling is off in tauri.conf.json so everyday `cargo run` stays fast; it is turned on here.
+        run: cargo tauri build --bundles ${{ matrix.bundles }} --config '{"bundle":{"active":true}}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a-two-view-${{ runner.os }}
+          path: target/release/bundle/
+          if-no-files-found: error

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-report"
+description = "Enables the data_report command without any pre-configured scope."
+commands.allow = ["data_report"]
+
+[[permission]]
+identifier = "deny-data-report"
+description = "Denies the data_report command without any pre-configured scope."
+commands.deny = ["data_report"]

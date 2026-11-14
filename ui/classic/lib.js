@@ -29,38 +29,86 @@ export const prefs = {
   },
 };
 
+// Speed: every API call is a round trip of about 100 ms, and pages ask for the same things
+// again and again. So a read's answer is reused for a minute, in this window's memory only.
+// Any write forgets them; so do the refresh button and switching key (forgetAnswers).
+const FRESH_MS = 60_000;
+const methods = new Map(); // endpoint id → HTTP method, from the registry
+export async function loadMethods() {
+  for (const endpoint of await invoke('registry_list')) methods.set(endpoint.id, endpoint.method);
+}
+const answers = new Map();
+
 // Calls one registry endpoint with the selected key. Resolves with the API's data, and
 // rejects with a readable message on any failure, including HTTP errors.
 export async function api(endpointId, params, body) {
-  const res = await invoke('endpoint_call', {
-    endpointId,
-    credentialId: $('credential').value || null,
-    params,
-    body,
+  const credentialId = $('credential').value || null;
+  const read = methods.get(endpointId) === 'GET';
+  const key = read && JSON.stringify([credentialId, endpointId, params]);
+  const kept = key && answers.get(key);
+  if (kept && Date.now() - kept.at < FRESH_MS) return structuredClone(await kept.answer);
+  const answer = invoke('endpoint_call', { endpointId, credentialId, params, body }).then((res) => {
+    if (res.ok) return res.data;
+    const data = res.data;
+    const detail = data && typeof data === 'object' ? (data.detail ?? data.error_name ?? data) : data;
+    const text = typeof detail === 'string' ? detail : JSON.stringify(detail);
+    throw new Error(`The API answered ${res.status}: ${text.slice(0, 300)}`);
   });
-  if (res.ok) return res.data;
-  const data = res.data;
-  const detail = data && typeof data === 'object' ? (data.detail ?? data.error_name ?? data) : data;
-  const text = typeof detail === 'string' ? detail : JSON.stringify(detail);
-  throw new Error(`The API answered ${res.status}: ${text.slice(0, 300)}`);
+  if (!key) {
+    // A write may change any answer, so none is reused after it (even after a failed one).
+    try { return structuredClone(await answer); } finally { answers.clear(); }
+  }
+  answers.set(key, { at: Date.now(), answer });
+  answer.catch(() => answers.delete(key)); // failures are never reused
+  return structuredClone(await answer);
 }
 
 // Whether this key may read with one endpoint. Only a 401 "Invalid Permissions" counts as no:
 // any other failure leaves the section visible, and the server answers when it is opened.
-// Answers are kept until the next refresh or key change (forgetAccess).
+// Answers are also saved on this computer (the app's local storage, for an hour), so the
+// app opens without asking dozens of them again. Refresh or a key change forgets them.
+const ACCESS_KEY = 'classic.access';
+const ACCESS_MS = 3_600_000;
 const access = new Map();
+let generation = 0; // bumped by forgetAnswers, so an answer asked for before it is not saved
+const saved = (() => {
+  try {
+    const kept = JSON.parse(localStorage.getItem(ACCESS_KEY) ?? 'null');
+    return kept && Date.now() - kept.at < ACCESS_MS ? kept : { at: Date.now(), results: {} };
+  } catch { return { at: Date.now(), results: {} }; }
+})();
+const save = () => {
+  try { localStorage.setItem(ACCESS_KEY, JSON.stringify(saved)); } catch { /* not remembered */ }
+};
 export function canRead(endpointId, params) {
+  if (Date.now() - saved.at >= ACCESS_MS) forgetAnswers(); // the hour is up, also while open
   const credentialId = $('credential').value || null;
   const key = JSON.stringify([credentialId, endpointId, params]);
   if (!access.has(key)) {
-    access.set(key, invoke('endpoint_call', { endpointId, credentialId, params }).then(
-      (res) => !(res.status === 401 && res.data?.error_name === 'Invalid Permissions'),
-      () => true,
-    ));
+    if (key in saved.results) access.set(key, Promise.resolve(saved.results[key]));
+    else {
+      const asked = generation;
+      access.set(key, invoke('endpoint_call', { endpointId, credentialId, params }).then((res) => {
+        const allowed = !(res.status === 401 && res.data?.error_name === 'Invalid Permissions');
+        if (asked === generation) {
+          saved.results[key] = allowed;
+          save();
+        }
+        return allowed;
+      }, () => true));
+    }
   }
   return access.get(key);
 }
-export const forgetAccess = () => access.clear();
+// Forgets every kept answer: reads, access checks, and the saved access checks.
+export function forgetAnswers() {
+  generation += 1;
+  answers.clear();
+  access.clear();
+  saved.at = Date.now();
+  saved.results = {};
+  save();
+}
 
 // The read each fleet tab needs. As on the official site, a tab the key cannot read is not
 // shown; here that is learned by asking, since an API key's scopes cannot be looked up.
@@ -147,8 +195,10 @@ export function toggle(label, key, onchange = rerender, start = false) {
   return h('label', { class: 'toggle' }, input, label);
 }
 
+// Every refresh button asks the server again: kept answers and access checks are forgotten first.
 export const refreshButton = (onclick = refresh) =>
-  h('button', { class: 'btn filled-surface', type: 'button', 'aria-label': 'Refresh', title: 'Refresh', onclick }, icon('refresh'));
+  h('button', { class: 'btn filled-surface', type: 'button', 'aria-label': 'Refresh', title: 'Refresh',
+    onclick: () => { forgetAnswers(); onclick(); } }, icon('refresh'));
 
 // The official dashboard shows status as a blank coloured chip. The label keeps it from
 // being colour-only.

@@ -1,10 +1,12 @@
 // Wallboard: one screen, every fleet, refreshed on a timer. Read-only on purpose: it is meant
 // to sit on a TV or a second monitor where nobody is clicking.
-import { $, allFleets, h, list, loadKeys, manageKeys, message, openSettings, openableFleets, prefs, stationState, useKey } from './core.js';
+import { $, allFleets, h, list, loadKeys, manageKeys, message, openSettings, openableFleets, prefs, stationState, useKey, watchKeys } from './core.js';
 
 const EVERY_MS = 30_000;
+const ACCESS_MS = 5 * 60_000; // how long to trust which fleets this key can open
 let nextAt = 0;
 let loading = false;
+let timer = null;
 
 function tile(station) {
   const [state, label] = stationState(station);
@@ -28,7 +30,7 @@ async function load() {
   loading = true;
   $('next').textContent = 'Refreshing…';
   try {
-    const fleets = $('all').checked ? await allFleets() : await openableFleets();
+    const fleets = $('all').checked ? await allFleets() : await openableFleets(ACCESS_MS);
     const stations = fleets.flatMap((fleet) => list(fleet.stations));
     const up = stations.filter((s) => s.online);
     $('players').textContent = up.reduce((sum, s) => sum + Number(s.player_count ?? 0), 0).toLocaleString();
@@ -58,7 +60,7 @@ async function start() {
   const keys = await loadKeys();
   if (!keys.length) {
     $('board').replaceChildren(h('div', { class: 'empty' }, h('p', { text: 'No API key yet.' }),
-      h('button', { type: 'button', text: 'Add an API key', onclick: () => manageKeys().then(start) })));
+      h('button', { type: 'button', text: 'Add an API key', onclick: () => manageKeys().catch(alertText) })));
     return;
   }
   const select = $('credential');
@@ -66,7 +68,7 @@ async function start() {
   select.value = keys.find((key) => key.id === prefs.get('credential'))?.id ?? keys[0].id;
   select.hidden = keys.length < 2;
   await load();
-  setInterval(tick, 1000);
+  timer ??= setInterval(tick, 1000);
   tick();
 }
 
@@ -76,4 +78,5 @@ $('all').checked = prefs.get('all') === '1';
 $('all').addEventListener('change', () => { prefs.set('all', $('all').checked ? '1' : '0'); load(); });
 $('credential').addEventListener('change', (event) => { useKey(event.target.value); load(); });
 const alertText = (err) => $('board').prepend(h('p', { class: 'error', role: 'alert', text: message(err) }));
+watchKeys(() => start().catch(alertText));
 start().catch(alertText);

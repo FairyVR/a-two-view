@@ -31,7 +31,26 @@ $('additional').addEventListener('change', (event) => {
     (err) => { event.target.checked = !on; report(err); },
   );
 });
-// The UI can be changed from the main window too, so look again when this one is focused.
-window.addEventListener('focus', () => load().catch(report));
+const size = (bytes) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB`
+  : `${(bytes / 1048576).toFixed(1)} MB`);
+async function loadData() {
+  const report = await invoke('data_report');
+  $('config-dir').textContent = report.configDir;
+  $('config-files').textContent = report.configFiles.length
+    ? `(${report.configFiles.map((file) => `${file.name}, ${size(file.bytes)}`).join('; ')})` : '(nothing yet)';
+  $('web-dir').textContent = report.webDataDir;
+  $('web-size').textContent = `(${size(report.webDataBytes)})`;
+  $('keys-count').textContent = `You have ${report.keys} key${report.keys === 1 ? '' : 's'} stored.`;
+}
+// Interface preferences live in this app's local web storage, which this window shares.
+$('forget').addEventListener('click', () => {
+  try {
+    localStorage.clear();
+    setStatus('Saved preferences forgotten. The interface starts fresh the next time it loads.');
+  } catch (err) { report(err); }
+});
 
-load().catch(report);
+// The UI can be changed from the main window too, so look again when this one is focused.
+window.addEventListener('focus', () => Promise.all([load(), loadData()]).catch(report));
+
+Promise.all([load(), loadData()]).catch(report);

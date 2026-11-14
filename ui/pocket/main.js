@@ -1,7 +1,7 @@
 // Pocket: phone-style moderation and station care. Pick a fleet once, then ban, unban,
 // dismiss reports, change the announcement or restart, a thumb away. Writes are the requests
 // classic makes; the server decides what this key may do.
-import { $, act, additionalOptions, ago, api, confirmBox, h, list, loadKeys, manageKeys, message, openSettings, openableFleets, parseTime, prefs, stationState, useKey }
+import { $, act, additionalOptions, ago, api, confirmBox, failure, h, list, loadKeys, loading, manageKeys, openSettings, openableFleets, parseTime, prefs, stationState, useKey, watchKeys }
   from './core.js';
 
 const DURATIONS = [[60, '1 hour'], [1440, '1 day'], [10080, '7 days'], [43200, '30 days'], [-1, 'Permanent']];
@@ -13,8 +13,6 @@ let tab = 'fleets';
 let backTo = null; // a function that redraws the previous screen, for the header's Back
 let ticket = 0;
 
-const loading = (label) => h('progress', { 'aria-label': label });
-const failure = (err) => h('p', { class: 'error', role: 'alert', text: err.refused ? 'This key cannot read this.' : message(err) });
 const card = (onclick, ...children) => h(onclick ? 'button' : 'div', { class: 'card', type: onclick ? 'button' : null, onclick }, ...children);
 const row = (...children) => h('div', { class: 'row' }, ...children);
 
@@ -42,7 +40,7 @@ async function guarded(title, load, back) {
 const VIEWS = {
   async fleets() {
     const keys = await loadKeys();
-    if (!keys.length) return [card(null, h('strong', { text: 'No API key yet' }), h('button', { class: 'primary', type: 'button', text: 'Add an API key', onclick: () => manageKeys().then(go.bind(null, 'fleets')) }))];
+    if (!keys.length) return [card(null, h('strong', { text: 'No API key yet' }), h('button', { class: 'primary', type: 'button', text: 'Add an API key', onclick: () => manageKeys().catch((err) => screen('Error', [failure(err)])) }))];
     const picker = keys.length > 1 && h('select', { 'aria-label': 'API key', onchange: (e) => { useKey(e.target.value); fleet = null; go('fleets'); } },
       keys.map((key) => h('option', { value: key.id, text: key.label, selected: key.id === (prefs.get('credential') ?? keys[0].id) })));
     const fleets = await openableFleets();
@@ -118,10 +116,12 @@ function stationView(s) {
     const [station, events] = await Promise.all([api('station.get', { stationId: s.station_id }),
       api('events.station', { stationId: s.station_id, page_size: 15 }).catch((err) => err)]);
     const [state, label] = stationState(station ?? s);
-    const config = await api('station.config.get', { stationId: s.station_id, include_fleet_config: false, include_event_config: false }).catch(() => null);
-    const announcement = h('textarea', { 'aria-label': 'Station announcement', placeholder: 'Shown to players in the station' });
-    announcement.value = config?.['config.stationConfig.StationAnnouncement'] ?? '';
-    const saveAnnouncement = h('button', { type: 'button', class: 'primary', text: 'Save announcement', onclick: (event) => act(event.target,
+    const config = await api('station.config.get', { stationId: s.station_id, include_fleet_config: false, include_event_config: false }).catch((err) => err);
+    // Without the real announcement, Save would overwrite it with an empty box.
+    const unread = config instanceof Error;
+    const announcement = h('textarea', { 'aria-label': 'Station announcement', placeholder: 'Shown to players in the station', disabled: unread });
+    announcement.value = unread ? '' : config?.['config.stationConfig.StationAnnouncement'] ?? '';
+    const saveAnnouncement = h('button', { type: 'button', class: 'primary', text: 'Save announcement', disabled: unread, onclick: (event) => act(event.target,
       () => api('station.config.set', { stationId: s.station_id }, { 'config.stationConfig.StationAnnouncement': announcement.value }), 'Announcement saved.') });
     const restart = options ? h('button', { type: 'button', class: 'danger', text: 'Restart station', onclick: async (event) => {
       if (!(await confirmBox('Restart this station?', 'This crashes the server. It only comes back if autorestart is on.', 'Restart'))) return;
@@ -131,7 +131,7 @@ function stationView(s) {
     return [card(null, row(h('strong', { text: station?.station_name ?? s.station_id }), h('span', { class: `pill ${state}`, text: label })),
       h('small', { text: `${station?.player_count ?? 0} players · version ${station?.version ?? '?'} · ${station?.region ?? ''}` }),
       h('small', { text: `started ${ago(station?.created)} · last event ${ago(station?.last_event)}` })),
-    card(null, h('strong', { text: 'Announcement' }), announcement, h('div', { class: 'actions' }, saveAnnouncement, restart)),
+    card(null, h('strong', { text: 'Announcement' }), unread && failure(config), announcement, h('div', { class: 'actions' }, saveAnnouncement, restart)),
     h('p', { class: 'section', text: 'Server events' }),
     events instanceof Error ? failure(events) : list(events?.items).map((e) => card(null,
       row(h('strong', { text: e.event_type }), h('small', { text: ago(e.timestamp) }))))];
@@ -184,4 +184,5 @@ $('tabbar').addEventListener('click', (event) => {
 });
 $('back').addEventListener('click', () => backTo?.());
 $('settings').addEventListener('click', () => openSettings().catch((err) => screen('Error', [failure(err)])));
+watchKeys(() => { fleet = null; go('fleets'); });
 additionalOptions().then((on) => { options = on; }).finally(() => go('fleets'));

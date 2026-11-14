@@ -22,7 +22,24 @@ jobs:
       - run: cargo fmt --all --check
       - name: UI scripts parse
         run: sh tools/check-js.sh
+      - name: UI tests
+        run: node --test ui/tests/*.test.mjs
+      - name: Tool tests
+        run: python3 -I -m unittest discover -s tools/tests
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - name: Vault endpoint reference is up to date
-        run: cargo run -q -p a2view-core --example gen_docs | diff - vault/API/Endpoints.md
+        run: cargo run -q -p a2view-core --example gen_docs | diff - A2-View-Vault/API/Endpoints.md
+
+  # The shell builds and its tests pass on the other desktop targets too (no WebKit needed there).
+  test-other-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test
