@@ -129,6 +129,15 @@ export function ago(iso) {
 export const stationState = (station) => (!station.online ? ['offline', 'Offline']
   : station.disabled ? ['hidden', 'Online, not visible in-game'] : ['online', 'Online']);
 
+// The official dashboard restarts a station by setting config.manualResetTrigger to a new
+// number, 1-1000 as text. Never the current one: an unchanged value restarts nothing.
+export function restartValue(current) {
+  const now = Number(current);
+  const known = current != null && current !== '' && Number.isInteger(now) && now >= 1 && now <= 1000;
+  const pick = 1 + Math.floor(Math.random() * (known ? 999 : 1000));
+  return String(known && pick >= now ? pick + 1 : pick);
+}
+
 export const openSettings = () => invoke('settings_open');
 export const manageKeys = () => invoke('credentials_manage');
 

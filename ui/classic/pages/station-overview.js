@@ -1,5 +1,5 @@
 // "/fleets/:id/stations/:stationId" : the station overview (official node 35).
-import { ago, api, appSettings, confirmDialog, h, icon, rerender, show, statusChip } from '../lib.js';
+import { ago, api, appSettings, confirmDialog, h, icon, rerender, restartValue, show, statusChip } from '../lib.js';
 
 export default function stationOverview({ stationId, station }) {
   const name = h('span', { class: 'gradient cool', text: station.station_name ?? '' });
@@ -10,11 +10,13 @@ export default function stationOverview({ stationId, station }) {
     name.style.setProperty('--from', from);
     name.style.setProperty('--to', to);
   }
-  // The official dashboard restarts a station by setting this key to a new random number.
+  // The official dashboard restarts a station by setting this key to a new random number;
+  // the current one is read first so the new one differs (unknown if the read fails).
   const restart = () => confirmDialog('Please Confirm',
     'Are you sure you wish to restart this station? This will crash the server, and it will only restart if autorestart is enabled.',
     async () => {
-      await api('station.config.set', { stationId }, { 'config.manualResetTrigger': String(1 + Math.floor(Math.random() * 1000)) });
+      const config = await api('station.config.get', { stationId, include_fleet_config: false, include_event_config: false }).catch(() => null);
+      await api('station.config.set', { stationId }, { 'config.manualResetTrigger': restartValue(config?.['config.manualResetTrigger']) });
       rerender();
     });
   const row = (label, value) => h('tr', {}, h('th', { scope: 'row', text: label }), h('td', {}, value));

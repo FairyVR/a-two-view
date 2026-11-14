@@ -3,7 +3,7 @@ import { calls, reset } from './stub.mjs';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { allFleets, api, credentialId, list, loadKeys, message, openableFleets, pool, prefs, stationState, useKey, watchKeys } from '../modbench/core.js';
+import { allFleets, api, credentialId, list, loadKeys, message, openableFleets, pool, prefs, restartValue, stationState, useKey, watchKeys } from '../modbench/core.js';
 
 const ok = (data = {}) => ({ ok: true, status: 200, data });
 beforeEach(reset);
@@ -205,4 +205,21 @@ test('toast puts failures in an alert region with a dismiss button, and successe
   const close = bad.children.find((n) => n.tagName === 'button');
   close.listeners.click();
   assert.equal(bad.removed, true);
+});
+
+test('restartValue picks 1-1000 as text, never the current value', (t) => {
+  for (const r of [0, 0.5, 0.9999]) {
+    t.mock.method(Math, 'random', () => r);
+    for (const current of [1, 500, 999, 1000, '1000', '7']) {
+      const value = restartValue(current);
+      assert.equal(typeof value, 'string');
+      assert.ok(Number(value) >= 1 && Number(value) <= 1000, value);
+      assert.notEqual(Number(value), Number(current));
+    }
+    for (const unknown of [undefined, null, '', 'x', 0, 5000]) assert.ok(Number(restartValue(unknown)) >= 1 && Number(restartValue(unknown)) <= 1000);
+  }
+  t.mock.method(Math, 'random', () => 0.9999);
+  assert.equal(restartValue(undefined), '1000');
+  assert.equal(restartValue(1000), '999');
+  assert.equal(restartValue(999), '1000');
 });

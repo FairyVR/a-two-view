@@ -149,6 +149,15 @@ export async function openableFleets() {
   return fleets.filter((_, index) => open[index]);
 }
 
+// The official dashboard restarts a station by setting config.manualResetTrigger to a new
+// number, 1-1000 as text. Never the current one: an unchanged value restarts nothing.
+export function restartValue(current) {
+  const now = Number(current);
+  const known = current != null && current !== '' && Number.isInteger(now) && now >= 1 && now <= 1000;
+  const pick = 1 + Math.floor(Math.random() * (known ? 999 : 1000));
+  return String(known && pick >= now ? pick + 1 : pick);
+}
+
 // Draw the current page again. `refresh` also drops the cached fleet, so it is fetched anew.
 export const rerender = () => window.dispatchEvent(new Event('classic:rerender'));
 export const refresh = () => window.dispatchEvent(new Event('classic:refresh'));
