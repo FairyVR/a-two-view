@@ -155,7 +155,7 @@ const editCustom = () => customPresetDialog(ALL_TABS,
     route();
   });
 $('preset').addEventListener('change', (event) => {
-  if (event.target.value === 'custom' && !prefs.get('customPreset') !== null) {
+  if (event.target.value === 'custom' && prefs.get('customPreset') === null) {
     event.target.value = presetId(); // stays on the old preset until the dialog is saved
     return editCustom();
   }

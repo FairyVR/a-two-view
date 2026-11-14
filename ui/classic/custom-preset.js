@@ -24,7 +24,7 @@ export function customPresetDialog(allTabs, start, done) {
   }
   const landing = h('select', { class: 'select' });
   const fillLanding = () => {
-    const wanted = landing.value || base.landing || '';
+    const wanted = landing.options.length ? landing.value : base.landing ?? ''; // '' (overview) is a choice too
     landing.replaceChildren(h('option', { value: '', text: 'Fleet overview' }),
       ...rows.filter((row) => row.on.checked).map((row) => h('option', { value: row.slug, text: row.name.value.trim() || row.label })));
     landing.value = [...landing.options].some((option) => option.value === wanted) ? wanted : '';

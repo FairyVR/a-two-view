@@ -91,20 +91,22 @@ export default async function home({ fresh }) {
     };
     // Each row shows as soon as its check answers, still in name order.
     // Rows are made on first show, so no logo is fetched for a fleet this key cannot open.
+    // A row goes in before the next shown one, so rows already there (and focus) stay put.
     const rows = [];
-    const open = fleets.map(() => !mineOnly);
-    const draw = () => body.replaceChildren(...fleets.flatMap((item, index) => (open[index] ? [rows[index] ??= makeRow(item)] : [])));
-    draw();
-    if (mineOnly) {
+    const showRow = (index) => {
+      const next = rows.find((row, later) => row && later > index);
+      body.insertBefore(rows[index] = makeRow(fleets[index]), next ?? null);
+    };
+    if (!mineOnly) fleets.forEach((_, index) => showRow(index));
+    else {
       status.textContent = 'Checking which fleets this key can open…';
       await Promise.all(fleets.map((item, index) => canRead('fleet.get', { fleetId: item.fleet_id }).then((yes) => {
-        open[index] = yes;
-        if (yes && fresh()) draw();
+        if (yes && fresh()) showRow(index);
       })));
       if (!fresh()) return;
       status.textContent = '';
     }
-    if (!open.some(Boolean)) status.textContent = mineOnly ? 'This key cannot open any fleet on this page.' : 'No fleets available';
+    if (!rows.some(Boolean)) status.textContent = mineOnly ? 'This key cannot open any fleet on this page.' : 'No fleets available';
     pages.replaceWith(pager(page, Number(data?.page?.pages) || 1, (to) => {
       page = to;
       rerender();
