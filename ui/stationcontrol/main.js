@@ -2,25 +2,28 @@
 // rules (AGENTS.md): a flat map of dotted keys, string values, changed keys only; removed
 // keys go to the delete endpoint as an array. Restart is hidden unless the additional
 // options are on, as the app requires.
-import { $, act, additionalOptions, ago, api, card, confirmBox, failure, field, fillFleets, h, list, loadKeys, loading, manageKeys, message, openSettings, prefs, stationState, toast, useKey, watchKeys }
+import { $, act, additionalOptions, ago, api, card, confirmBox, credentialId, failure, field, fillFleets, h, list, loadKeys, loading, manageKeys, message, openSettings, prefs, stationState, toast, useKey, watchKeys }
   from './core.js';
-import { configStrings, saveEdits } from './config.js';
+import { configStrings, restartValue, saveEdits } from './config.js';
 
 const ANNOUNCEMENT = 'config.stationConfig.StationAnnouncement';
+const RESET = 'config.manualResetTrigger'; // setting it restarts the station: an additional option
 const SPACES = [
   ['Circuit Lounge', 'config.gateKeeperVolumes.circuitLoungeLocked'],
   ['Driftplex', 'config.gateKeeperVolumes.driftplexLocked'],
   ['Fieldhouse', 'config.gateKeeperVolumes.complexLocked'],
   ["Dave's Office", 'config.gateKeeperVolumes.officeLocked'],
 ];
-const state = { fleetId: null, fleet: null, selected: null, options: false, ticket: 0 };
+// `ticket` changes whenever the view, fleet or key changes; `fleetLoad` and `starts` likewise
+// for the fleet read and start-up. Older answers are dropped.
+const state = { fleetId: null, fleet: null, selected: null, options: false, ticket: 0, fleetLoad: 0, starts: 0 };
 const text = (value) => (value == null ? '' : typeof value === 'string' ? value : JSON.stringify(value));
 const pretty = (key) => key.split('.').at(-1).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^\w/, (c) => c.toUpperCase());
 
 // The latest netvars event lists every setting the game knows, with defaults:
 // "config.<path>" → default, where a leaf is a value or { value, minValue, maxValue }.
-async function knownSettings(endpointId, params) {
-  const data = await api(endpointId, { ...params, event_type: 'netvars', page_size: 1 });
+async function knownSettings(endpointId, params, key) {
+  const data = await api(endpointId, { ...params, event_type: 'netvars', page_size: 1 }, undefined, key);
   const item = list(data?.items).find((event) => !event?.event_type || event.event_type === 'netvars');
   if (!item) return {};
   const parsed = typeof item.event_data === 'string' ? JSON.parse(item.event_data) : item.event_data;
@@ -100,7 +103,7 @@ function settingsEditor({ current, known, save, remove, onSaved }) {
   function drawList() {
     const q = search.value.trim().toLowerCase();
     const keys = [...new Set([...Object.keys(known), ...Object.keys(current), ...edits.keys()])].sort()
-      .filter((key) => (!q || key.toLowerCase().includes(q) || pretty(key).toLowerCase().includes(q))
+      .filter((key) => (state.options || key !== RESET) && (!q || key.toLowerCase().includes(q) || pretty(key).toLowerCase().includes(q))
         && (!onlyChanged.checked || overridden(key) || edits.has(key)));
     listNode.replaceChildren(...(keys.length ? keys.slice(0, 300).map((key) => row(key))
       : [h('p', { class: 'muted', text: 'No settings match.' })]),
@@ -142,6 +145,7 @@ function settingsEditor({ current, known, save, remove, onSaved }) {
   const addCustom = h('button', { type: 'button', text: 'Add', onclick: () => {
     const key = customKey.value.trim();
     if (!key) return toast('Enter a key.', 'bad');
+    if (key === RESET && !state.options) return toast('That key restarts the station: turn on the additional options in Settings first.', 'bad');
     stage(key, customValue.value);
     customKey.value = ''; customValue.value = '';
     drawList();
@@ -164,19 +168,22 @@ function settingsEditor({ current, known, save, remove, onSaved }) {
 // ── Views ───────────────────────────────────────────────────────────────────────────────
 async function stationView(stationId) {
   const mine = state.ticket;
+  const key = credentialId;
   $('case').replaceChildren(loading('Loading station'));
   const [station, current, known] = await Promise.all([
-    api('station.get', { stationId }),
-    api('station.config.get', { stationId, include_fleet_config: false, include_event_config: false }).catch((err) => err),
-    knownSettings('events.station', { stationId }).catch(() => ({})),
+    api('station.get', { stationId }, undefined, key),
+    api('station.config.get', { stationId, include_fleet_config: false, include_event_config: false }, undefined, key).catch((err) => err),
+    knownSettings('events.station', { stationId }, key).catch(() => ({})),
   ]);
   if (mine !== state.ticket) return;
+  const strings = current instanceof Error ? null : configStrings(current);
   const [kind, label] = stationState(station ?? {});
   const restart = state.options ? h('button', { type: 'button', class: 'danger', text: 'Restart station' }) : null;
   restart?.addEventListener('click', async () => {
     if (!(await confirmBox('Restart this station?', 'This crashes the server. It only comes back if autorestart is on. Players are disconnected.', 'Restart'))) return;
     // The official dashboard restarts a station by setting this key to a new random number.
-    await act(restart, () => api('station.config.set', { stationId }, { 'config.manualResetTrigger': String(1 + Math.floor(Math.random() * 1000)) }), 'Restart sent.');
+    const value = restartValue(strings?.[RESET]);
+    if (await act(restart, () => api('station.config.set', { stationId }, { [RESET]: value }, key), 'Restart sent.') && strings) strings[RESET] = value;
   });
   const stat = (value, name) => h('div', { class: 'stat' }, h('strong', { text: String(value ?? '–') }), h('span', { text: name }));
   $('case').replaceChildren(
@@ -185,10 +192,10 @@ async function stationView(stationId) {
       stat(station?.region, 'region'), stat(ago(station?.created), 'started'), stat(ago(station?.last_event), 'last event')),
     h('div', { class: 'row' }, restart || h('span', { class: 'muted', text: 'Restart is available when the additional options are on (Settings).' }))),
     current instanceof Error ? card('Settings', failure(current)) : settingsEditor({
-      current: configStrings(current), known,
-      save: (set) => api('station.config.set', { stationId }, set),
-      remove: (keys) => api('station.config.delete', { stationId }, keys),
-      onSaved: () => { state.ticket += 1; stationView(stationId); },
+      current: strings, known,
+      save: (set) => api('station.config.set', { stationId }, set, key),
+      remove: (keys) => api('station.config.delete', { stationId }, keys, key),
+      onSaved: () => { if (mine === state.ticket) open(stationId); }, // only if this view, fleet and key are still on screen
     }),
   );
 }
@@ -196,10 +203,11 @@ async function stationView(stationId) {
 async function fleetView() {
   const mine = state.ticket;
   const fleetId = state.fleetId;
+  const key = credentialId;
   $('case').replaceChildren(loading('Loading fleet settings'));
   const [current, known] = await Promise.all([
-    api('fleet.config.get', { fleetId }).catch((err) => err),
-    knownSettings('events.fleet', { fleetId }).catch(() => ({})),
+    api('fleet.config.get', { fleetId }, undefined, key).catch((err) => err),
+    knownSettings('events.fleet', { fleetId }, key).catch(() => ({})),
   ]);
   if (mine !== state.ticket) return;
   $('case').replaceChildren(
@@ -207,32 +215,39 @@ async function fleetView() {
       h('span', { class: 'muted', text: 'Every station uses these unless it overrides them.' })),
     current instanceof Error ? card('Settings', failure(current)) : settingsEditor({
       current: configStrings(current), known,
-      save: (set) => api('fleet.config.set', { fleetId }, set),
-      remove: (keys) => api('fleet.config.delete', { fleetId }, keys),
-      onSaved: () => { state.ticket += 1; fleetView(); },
+      save: (set) => api('fleet.config.set', { fleetId }, set, key),
+      remove: (keys) => api('fleet.config.delete', { fleetId }, keys, key),
+      onSaved: () => { if (mine === state.ticket) open('fleet'); },
     }),
   );
 }
 
 async function open(target) {
+  const before = state.ticket;
   if (state.unsaved?.() && !(await confirmBox('Discard unsaved changes?', 'Your edits here have not been saved.', 'Discard'))) return;
+  if (before !== state.ticket) return; // the fleet or key changed while the question was open
   state.unsaved = null;
   state.selected = target;
-  state.ticket += 1;
+  const mine = ++state.ticket;
   drawQueue();
-  (target === 'fleet' ? fleetView() : stationView(target)).catch((err) => $('case').replaceChildren(failure(err)));
+  (target === 'fleet' ? fleetView() : stationView(target)).catch((err) => { if (mine === state.ticket) $('case').replaceChildren(failure(err)); });
 }
 
 async function loadFleet() {
+  const mine = ++state.fleetLoad;
   $('queue').replaceChildren(h('li', {}, loading('Loading fleet')));
-  state.fleet = await api('fleet.get', { fleetId: state.fleetId });
+  const fleet = await api('fleet.get', { fleetId: state.fleetId }, undefined, credentialId)
+    .catch((err) => { if (mine === state.fleetLoad) throw err; });
+  if (mine !== state.fleetLoad) return;
+  state.fleet = fleet;
   drawQueue();
   const keep = state.selected && (state.selected === 'fleet' || list(state.fleet?.stations).some((s) => s.station_id === state.selected));
   open(keep ? state.selected : list(state.fleet?.stations).find((s) => s.online)?.station_id ?? 'fleet');
 }
 
-async function start() {
+async function start(mine) {
   const keys = await loadKeys();
+  if (mine !== state.starts) return;
   const select = $('credential');
   select.replaceChildren(...keys.map((key) => h('option', { value: key.id, text: key.label })));
   select.value = keys.find((key) => key.id === prefs.get('credential'))?.id ?? keys[0]?.id ?? '';
@@ -241,13 +256,35 @@ async function start() {
     return $('case').replaceChildren(h('div', { class: 'empty' }, h('p', { text: 'Add an API key to start.' }),
       h('button', { type: 'button', class: 'primary', text: 'Add an API key', onclick: () => manageKeys().catch(report) })));
   }
+  $('case').replaceChildren(loading('Loading fleets'));
   state.options = await additionalOptions();
-  const fleets = await fillFleets($('fleet'));
+  const pick = h('select'); // filled off screen, so an older start can't replace a newer one's fleets
+  const fleets = await fillFleets(pick);
+  if (mine !== state.starts) return;
+  $('fleet').replaceChildren(...pick.children);
+  $('fleet').value = pick.value;
+  $('fleet').onchange = pick.onchange;
   if (!fleets.length) return $('case').replaceChildren(h('p', { class: 'empty', text: 'This key cannot open any fleet.' }));
   state.fleetId = $('fleet').value;
   await loadFleet();
 }
 const report = (err) => toast(message(err), 'bad');
+// Drops the view and list at once, so nothing on screen can act on the old fleet or key.
+function clearScreen() {
+  Object.assign(state, { unsaved: null, selected: null, fleet: null });
+  state.ticket += 1;
+  state.fleetLoad += 1;
+  $('queue').replaceChildren();
+  $('case').replaceChildren();
+}
+// (Re)starts for the current key. A failure stays on screen with Retry; an older start is dropped.
+function begin() {
+  const mine = ++state.starts;
+  clearScreen();
+  start(mine).catch((err) => {
+    if (mine === state.starts) $('case').replaceChildren(failure(err), h('button', { type: 'button', text: 'Retry', onclick: begin }));
+  });
+}
 
 $('fleet').addEventListener('change', async () => {
   if (state.unsaved?.() && !(await confirmBox('Discard unsaved changes?', 'Your edits here have not been saved.', 'Discard'))) {
@@ -255,13 +292,12 @@ $('fleet').addEventListener('change', async () => {
     prefs.set('fleet', state.fleetId);
     return;
   }
-  state.unsaved = null;
   state.fleetId = $('fleet').value;
-  state.selected = null;
+  clearScreen();
   loadFleet().catch(report);
 });
 $('reload').addEventListener('click', () => loadFleet().catch(report));
 $('settings').addEventListener('click', () => openSettings().catch(report));
-$('credential').addEventListener('change', (event) => { useKey(event.target.value); start().catch(report); });
-watchKeys(() => start().catch(report));
-start().catch(report);
+$('credential').addEventListener('change', (event) => { useKey(event.target.value); begin(); });
+watchKeys(begin);
+begin();
