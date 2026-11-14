@@ -66,7 +66,9 @@
     credentials_manage: async () => note('credentials_manage (opens the key window in the app)'),
     // ?options turns the additional options on, as the app's settings window would.
     settings_get: async () => ({ uiPack: pack, additionalOptions: new URLSearchParams(location.search).has('options') }),
-    settings_open: async () => note('settings_open (opens the app settings window in the app)'),
+    settings_open: async ({ section } = {}) => note(`settings_open ${section ?? ''} (opens the app settings window in the app)`),
+    data_report: async () => ({ configDir: '~/.config/io.github.fairyvr.a2view', configFiles: [{ name: 'credentials.json', bytes: 72 },
+      { name: 'settings.json', bytes: 55 }], keys: 1, webDataDir: '~/.local/share/io.github.fairyvr.a2view', webDataBytes: 21500000 }),
     options_set: async ({ additionalOptions }) => { note(`options_set ${additionalOptions} (the settings window only)`); return { additionalOptions }; },
     settings_update: async ({ patch }) => {
       if (patch?.uiPack) location.href = `/${patch.uiPack}/index.html`;

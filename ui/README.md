@@ -62,7 +62,7 @@ rejects with a message string on failure. Argument and result fields are camelCa
 | `settings_get` | | `{ uiPack, additionalOptions }`. `additionalOptions` is off unless the user turned it on in the settings window; while it is off, hide actions that are hard to undo (delete fleet, move or delete station, restart) |
 | `settings_update` | `{ patch: { uiPack? } }` | The new settings. Changing `uiPack` reloads the window into that pack |
 | `ui_packs_list` | | `[{ id, name, description, contract }]` |
-| `settings_open` | | Opens the app-owned settings window |
+| `settings_open` | `{ section? }` | Opens the app-owned settings window; `section: "data"` opens it at "Your data" |
 | `dashboard_open` | | Opens the official dashboard site in its own window |
 | `fleet_logo` | `{ fleetId }` | The fleet's logo as a `data:image/…` URL, or `null`. Only fleets already seen in an API answer (`fleet.list`, `fleet.get`) have one: the app fetches the address the API gave, never one from the pack |
 

@@ -6,6 +6,7 @@
     "allow-settings-get",
     "allow-settings-update",
     "allow-options-set",
+    "allow-data-report",
     "allow-ui-packs-list",
     "allow-credentials-manage",
     "allow-dashboard-open"

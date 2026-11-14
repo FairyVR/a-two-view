@@ -55,6 +55,9 @@ built. None of it has been tried with a real API key yet.
   a pack-settable base URL would let a pack send the key anywhere.
 - **UI packs never see a raw API key.** Keys stay in Rust, and key entry happens in an
   app-owned screen, not in a pack. Packs get an opaque key id and a label.
+- **Be truthful about data.** `PRIVACY.md` and Settings > Your data (`ui/_app/settings.html`)
+  say exactly what is stored where and what is sent where. Any change that stores or sends
+  something new must update both.
 - **No API keys in the repo, the vault, logs or test fixtures.** Obviously fake strings for
   parser tests are fine.
 - Tests must not need the network. `oriondrift.net` can be unreachable (a network filter

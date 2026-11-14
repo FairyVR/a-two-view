@@ -1,5 +1,5 @@
 // "/" : the fleet picker.
-import { api, canRead, failure, fleetLogo, h, list, loadingBar, pager, prefs, refreshButton, rerender, show, statusChip, toggle }
+import { api, canRead, failure, fleetLogo, h, icon, invoke, list, loadingBar, pager, prefs, refreshButton, rerender, show, statusChip, toggle }
   from '../lib.js';
 
 let page = 1;
@@ -34,6 +34,10 @@ export default async function home({ fresh }) {
       body),
     status,
     pages,
+    // Plain statement of where data goes; the full account is in Settings > Your data.
+    h('p', { class: 'privacy-note' }, icon('shield-lock-outline'),
+      'Your API keys and settings stay on this computer, and your key is only ever sent to Orion Drift\'s API.',
+      h('button', { type: 'button', text: 'Your data', onclick: () => invoke('settings_open', { section: 'data' }).catch(() => {}) })),
   );
 
   try {

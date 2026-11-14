@@ -4,6 +4,30 @@ import detail from './event-detail.js';
 import setup from './event-setup.js';
 import customization from './event-customization.js';
 
+// Shared with the event desk.
+export function createEventDialog({ fleetId, fleet, fresh }) {
+  const modal = dialog('Create New Event', close => {
+    const fields = eventFields({}, fleet, true);
+    const status = h('div', { role: 'status' });
+    const submit = h('button', { class: 'btn ghost-primary', type: 'submit', text: 'Create Event' });
+    return h('form', { class: 'form', onsubmit: async e => {
+      e.preventDefault();
+      if (!fresh()) return close();
+      submit.disabled = true;
+      try {
+        const values = fields.values();
+        // Optional null query parameters are omitted; create's body is the empty config map.
+        const params = Object.fromEntries(Object.entries({ fleetId, ...values }).filter(([, value]) => value !== null));
+        await api('fleetEvents.create', params, {});
+        if (!fresh()) return;
+        close(); rerender();
+      } catch (err) { if (fresh()) { status.replaceChildren(failure(err)); submit.disabled = false; } }
+    } }, fields.node, h('p', { class: 'status', text: "Config can be added by clicking the event after it's created." }), status,
+    h('footer', {}, h('button', { class: 'btn filled-surface', type: 'button', text: 'Cancel', onclick: close }), submit));
+  });
+  window.addEventListener('hashchange', () => modal.close(), { once: true });
+}
+
 export default async function events({ fleetId, fleet, base, rest, fresh }) {
   if (rest.length) {
     const [eventId, section, ...tail] = rest;
@@ -23,28 +47,7 @@ export default async function events({ fleetId, fleet, base, rest, fresh }) {
     } catch (err) { if (fresh()) show(failure(err)); }
     return;
   }
-  const create = () => {
-    const modal = dialog('Create New Event', close => {
-      const fields = eventFields({}, fleet, true);
-      const status = h('div', { role: 'status' });
-      const submit = h('button', { class: 'btn ghost-primary', type: 'submit', text: 'Create Event' });
-      return h('form', { class: 'form', onsubmit: async e => {
-        e.preventDefault();
-        if (!fresh()) return close();
-        submit.disabled = true;
-        try {
-          const values = fields.values();
-          // Optional null query parameters are omitted; create's body is the empty config map.
-          const params = Object.fromEntries(Object.entries({ fleetId, ...values }).filter(([, value]) => value !== null));
-          await api('fleetEvents.create', params, {});
-          if (!fresh()) return;
-          close(); rerender();
-        } catch (err) { if (fresh()) { status.replaceChildren(failure(err)); submit.disabled = false; } }
-      } }, fields.node, h('p', { class: 'status', text: "Config can be added by clicking the event after it's created." }), status,
-      h('footer', {}, h('button', { class: 'btn filled-surface', type: 'button', text: 'Cancel', onclick: close }), submit));
-    });
-    window.addEventListener('hashchange', () => modal.close(), { once: true });
-  };
+  const create = () => createEventDialog({ fleetId, fleet, fresh });
   const heading = h('header', { class: 'events-heading' }, h('h1', { class: 'h1', text: 'Fleet Events' }), h('p', { text: 'Create and modify fleet events.' }));
   const limit = ['20', '50', '100'].includes(prefs.get('eventLimit')) ? prefs.get('eventLimit') : '20';
   const limitSelect = h('select', { class: 'select', onchange: (e) => { prefs.set('eventLimit', e.target.value); rerender(); } },
