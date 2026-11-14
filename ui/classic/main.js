@@ -5,17 +5,8 @@ import { $, api, appSettings, failure, fleetRefused, forgetAnswers, loadMethods,
   from './lib.js';
 import home, { resetHome } from './pages/home.js';
 import overview from './pages/overview.js';
-import stations from './pages/stations.js';
-import customization from './pages/customization.js';
-import players from './pages/players.js';
-import roles from './pages/roles.js';
-import events from './pages/events.js';
-import serverEvents from './pages/server-events.js';
-import moderation from './pages/moderation.js';
-import adminSettings from './pages/admin-settings.js';
-import modDesk from './pages/mod-desk.js';
-import eventDesk from './pages/event-desk.js';
 import { PRESETS, currentPreset, presetId } from './presets.js';
+import { customPresetDialog } from './custom-preset.js';
 
 // Same order, labels and icons as the official fleet menu. The official dashboard hides
 // tabs the signed-in user lacks a scope for; an API key's scopes are not listed anywhere, so
@@ -24,27 +15,30 @@ import { PRESETS, currentPreset, presetId } from './presets.js';
 // A page is called with { fleetId, fleet, base, rest, fresh }: `fleet` is the fleet.get
 // data, `base` is "#/fleets/<id>", `rest` is the path after the tab's own segment, and
 // `fresh()` turns false once the user has navigated away (check it after every await).
+// Each tab's page module loads the first time the tab is opened.
 const FLEET_TABS = [
-  ['stations', 'Stations', 'server', stations],
-  ['customization', 'Customization', 'palette', customization],
-  ['players', 'Players', 'account', players],
-  ['roles', 'Roles', 'key', roles],
-  ['events', 'Events', 'trophy', events],
-  ['server-events', 'Server Events', 'text-long', serverEvents],
-  ['moderation', 'Moderation', 'account-alert', moderation],
-  ['admin-settings', 'Admin Settings', 'security', adminSettings],
+  ['stations', 'Stations', 'server', () => import('./pages/stations.js')],
+  ['customization', 'Customization', 'palette', () => import('./pages/customization.js')],
+  ['players', 'Players', 'account', () => import('./pages/players.js')],
+  ['roles', 'Roles', 'key', () => import('./pages/roles.js')],
+  ['events', 'Events', 'trophy', () => import('./pages/events.js')],
+  ['server-events', 'Server Events', 'text-long', () => import('./pages/server-events.js')],
+  ['moderation', 'Moderation', 'account-alert', () => import('./pages/moderation.js')],
+  ['admin-settings', 'Admin Settings', 'security', () => import('./pages/admin-settings.js')],
 ];
 // Pages the official site does not have, offered by role presets (presets.js).
 const DESK_TABS = [
-  ['mod-desk', 'Mod desk', 'shield-lock-outline', modDesk],
-  ['event-desk', 'Event desk', 'stadium', eventDesk],
+  ['mod-desk', 'Mod desk', 'shield-lock-outline', () => import('./pages/mod-desk.js')],
+  ['event-desk', 'Event desk', 'stadium', () => import('./pages/event-desk.js')],
 ];
 const ALL_TABS = [...FLEET_TABS, ...DESK_TABS];
+const findTab = (slug) => ALL_TABS.find(([s]) => s === slug);
 
-// The tabs the current preset offers, in its order.
+// The tabs the current preset offers, in its order, under its names (the Custom preset can rename).
 function offeredTabs() {
-  const wanted = currentPreset().tabs;
-  return wanted ? wanted.map((slug) => ALL_TABS.find(([s]) => s === slug)) : FLEET_TABS;
+  const { tabs, labels } = currentPreset();
+  return (tabs ? tabs.map(findTab).filter(Boolean) : FLEET_TABS)
+    .map(([slug, label, ...more]) => [slug, labels?.[slug] ?? label, ...more]);
 }
 
 let keys = [];
@@ -65,7 +59,7 @@ function renderTabs(base, current, name, hidden) {
 }
 
 async function fleetView(id, current, rest, fresh) {
-  current ||= currentPreset().landing; // a preset may open fleets on its desk
+  if (!current && findTab(currentPreset().landing)) current = currentPreset().landing; // a preset may open fleets on its desk
   const base = `#/fleets/${encodeURIComponent(id)}`;
   let hidden = null;
   const drawTabs = () => renderTabs(base, current, fleet?.id === id ? fleet.data?.fleet_name : null, hidden);
@@ -86,9 +80,11 @@ async function fleetView(id, current, rest, fresh) {
     }
     drawTabs();
   }
-  const page = current ? ALL_TABS.find(([slug]) => slug === current)?.[3] : overview;
-  if (!page) return show(failure('There is no such page.'));
+  const load = current ? findTab(current)?.[3] : null;
+  if (current && !load) return show(failure('There is no such page.'));
   try {
+    const page = load ? (await load()).default : overview;
+    if (!fresh()) return;
     await page({ fleetId: id, fleet: fleet.data, base, rest, fresh });
   } catch (err) {
     if (fresh()) show(failure(err));
@@ -149,10 +145,25 @@ async function start() {
 // app's own settings window, outside any UI pack.
 $('settings').addEventListener('click', () => invoke('settings_open').catch((err) => show(failure(err))));
 $('preset').replaceChildren(...Object.entries(PRESETS).map(([id, preset]) => option(id, preset.label, id === presetId())));
+$('preset-edit').hidden = presetId() !== 'custom';
+// The Custom preset starts from the tabs on offer when it is first edited.
+const editCustom = () => customPresetDialog(ALL_TABS,
+  { tabs: offeredTabs().map(([slug]) => slug), landing: currentPreset().landing }, () => {
+    prefs.set('preset', 'custom');
+    $('preset').value = 'custom';
+    $('preset-edit').hidden = false;
+    route();
+  });
 $('preset').addEventListener('change', (event) => {
+  if (event.target.value === 'custom' && !prefs.get('customPreset') !== null) {
+    event.target.value = presetId(); // stays on the old preset until the dialog is saved
+    return editCustom();
+  }
   prefs.set('preset', event.target.value);
+  $('preset-edit').hidden = event.target.value !== 'custom';
   route();
 });
+$('preset-edit').addEventListener('click', editCustom);
 $('credential').addEventListener('change', (event) => {
   prefs.set('credential', event.target.value);
   resetHome();
