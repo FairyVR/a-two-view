@@ -23,7 +23,7 @@ customizable alternative to the official dashboard. Successor to
 | --- | --- |
 | `crates/core` | Endpoint registry and URL building (no UI, no network) |
 | `crates/app` | The Tauri desktop shell: window, commands, HTTP, key storage |
-| `ui/` | UI packs: `classic` (the default), `explorer`, `modbench`, `roster`, `stationcontrol`, `pocket`, `wallboard`. See [`ui/README.md`](ui/README.md) to make one |
+| `ui/` | UI packs: `classic` (the default), `explorer`, `modbench`, `roster`, `stationcontrol`, `pocket`, `bulktools`, `fleetsetup`, `wallboard`. See [`ui/README.md`](ui/README.md) to make one |
 | `tools/preview` | Serves any pack to a browser with fake data, no app build or key needed |
 | `tools/dashboard` | Saves and reads the official dashboard's public code, the reference for `classic` |
 | `A2-View-Vault/` | Obsidian vault: goals, API findings, design reference, decisions |

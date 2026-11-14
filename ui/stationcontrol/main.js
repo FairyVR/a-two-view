@@ -2,9 +2,9 @@
 // rules (AGENTS.md): a flat map of dotted keys, string values, changed keys only; removed
 // keys go to the delete endpoint as an array. Restart is hidden unless the additional
 // options are on, as the app requires.
-import { $, act, additionalOptions, ago, api, card, confirmBox, credentialId, failure, field, fillFleets, h, list, loadKeys, loading, manageKeys, message, openSettings, prefs, stationState, toast, useKey, watchKeys }
+import { $, act, additionalOptions, ago, api, card, confirmBox, credentialId, failure, field, fillFleets, h, list, loadKeys, loading, manageKeys, message, openSettings, prefs, restartValue, stationState, toast, useKey, watchKeys }
   from './core.js';
-import { configStrings, restartValue, saveEdits } from './config.js';
+import { configStrings, saveEdits } from './config.js';
 
 const ANNOUNCEMENT = 'config.stationConfig.StationAnnouncement';
 const RESET = 'config.manualResetTrigger'; // setting it restarts the station: an additional option

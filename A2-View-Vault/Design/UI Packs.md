@@ -18,10 +18,12 @@ does not count. (Terminal and Columns were removed; Wallboard stays as a TV disp
 | --- | --- | --- |
 | `classic` | Everything the official dashboard does ([[Presets]] for roles) | all |
 | `explorer` | Call any endpoint by hand | any |
-| `modbench` | Moderation: work the report queue beside the player's record | ban (`moderation.banByUsername`), unban, edit ban (`moderation.updateBan`), report note (`reports.update`), dismiss (`reports.delete`) |
+| `modbench` | Moderation: work the report queue beside the player's record | ban (`moderation.banByUsername`, optionally in several fleets), unban, edit ban (`moderation.updateBan`), report note (`reports.update`), dismiss (`reports.delete`); ban reason templates with a suggested length from past bans; Review bans (bulk extend / shorten / lift); Repeat offenders (ban once, dismiss all their loaded reports) |
 | `roster` | Roles and people | create / edit / delete role, permissions, bulk add by username (`roles.assign`), remove, tick a player's roles |
 | `stationcontrol` | Run stations | every station or fleet setting from the game's netvars list with typed inputs, one Save (`*.config.set` changed keys as strings, `*.config.delete` for resets), announcement, space locks, restart (additional options only) |
 | `pocket` | Moderation and station care from a narrow window | ban, unban, dismiss report, announcement, restart (additional options only) |
+| `bulktools` | Do one thing to many | station settings templates applied to ticked stations after a dry run (`station.config.set/delete`), with a revert snapshot; ban or give a role to a pasted list of usernames (`moderation.banByUsername`, `roles.assign`) with per-row results |
+| `fleetsetup` | Copy one fleet's setup to another | fleet settings diff and copy (`fleet.config.set/delete`), roles by name (`roles.create`, `roles.updatePermissions`; memberships not copied), branding (`fleet.update` name, colours, logo, public / allowlist via `fleet.config.set`) |
 | `wallboard` | TV / second monitor | none (display) |
 
 ## How a pack is built (copy this)
@@ -49,13 +51,11 @@ Assigned to **Codex** (its usage limit lifts 2026-11-13 5:15 PM):
 
 - [ ] `eventplanner` — week calendar of fleet events; create, edit, move, delete; signups (add,
   remove); event config. Calls: `fleetEvents.*` as classic's events pages make them.
-- [ ] `fleetsetup` — fleet branding and access: name/description, colours with live preview,
-  logo URL, public / whitelist, gamemode overrides. `fleet.update`, `fleet.config.set/delete`.
-- [ ] `bulktools` — do one thing to many: apply settings to several stations at once, import a
-  list of usernames to ban or give a role, with a dry run and per-row results.
+- [x] `fleetsetup` and `bulktools` — built by the Claude swarm on 2026-11-14 (see Built).
 
 Open (either agent):
 
 - [ ] `contrast` — accessibility-first version of the moderation and roles jobs: light, high
   contrast, large text, keyboard and screen reader tested.
-- [ ] Mod Bench: canned ban reasons, ban from a player search without a report.
+- [x] Mod Bench: canned ban reasons (built 2026-11-14).
+- [ ] Mod Bench: ban from a player search without a report.

@@ -131,10 +131,10 @@ export const stationState = (station) => (!station.online ? ['offline', 'Offline
 
 // The official dashboard restarts a station by setting config.manualResetTrigger to a new
 // number, 1-1000 as text. Never the current one: an unchanged value restarts nothing.
-export function restartValue(current) {
+export function restartValue(current, random = Math.random) {
   const now = Number(current);
   const known = current != null && current !== '' && Number.isInteger(now) && now >= 1 && now <= 1000;
-  const pick = 1 + Math.floor(Math.random() * (known ? 999 : 1000));
+  const pick = 1 + Math.floor(random() * (known ? 999 : 1000));
   return String(known && pick >= now ? pick + 1 : pick);
 }
 

@@ -4,7 +4,7 @@ import { calls } from './stub.mjs';
 import { $, button, sent, settle } from './dom.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { restartValue } from '../stationcontrol/config.js';
+import { restartValue } from '../stationcontrol/core.js';
 
 const ok = (data) => ({ ok: true, status: 200, data });
 let listFails = true;
