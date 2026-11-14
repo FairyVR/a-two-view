@@ -22,10 +22,21 @@ async function load() {
 
 $('dashboard').addEventListener('click', () => invoke('dashboard_open').catch(report));
 $('keys').addEventListener('click', () => invoke('credentials_manage').catch(report));
-$('pack').addEventListener('change', (event) =>
-  invoke('settings_update', { patch: { uiPack: event.target.value } }).then(() => setStatus('Interface changed.'), report));
-$('additional').addEventListener('change', (event) => {
+// Both changes below reload the main window. Asked in the page: window.confirm is unreliable in webviews.
+function confirmReload() {
+  const dialog = $('reload');
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise((resolve) => dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true }));
+}
+$('pack').addEventListener('change', async (event) => {
+  const uiPack = event.target.value;
+  if (!(await confirmReload())) return load().catch(report);
+  invoke('settings_update', { patch: { uiPack } }).then(() => setStatus('Interface changed.'), report);
+});
+$('additional').addEventListener('change', async (event) => {
   const on = event.target.checked;
+  if (!(await confirmReload())) { event.target.checked = !on; return; }
   invoke('options_set', { additionalOptions: on }).then(
     () => setStatus(on ? 'Additional options are on.' : 'Additional options are off.'),
     (err) => { event.target.checked = !on; report(err); },
@@ -51,6 +62,7 @@ $('forget').addEventListener('click', () => {
 });
 
 // The UI can be changed from the main window too, so look again when this one is focused.
-window.addEventListener('focus', () => Promise.all([load(), loadData()]).catch(report));
+// Not while a reload is being confirmed: that would reset the choice being asked about.
+window.addEventListener('focus', () => $('reload').open || Promise.all([load(), loadData()]).catch(report));
 
 Promise.all([load(), loadData()]).catch(report);
