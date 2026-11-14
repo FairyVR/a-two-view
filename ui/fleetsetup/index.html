@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A-Two-View: Fleet Setup</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tools.css" />
+    <link rel="stylesheet" href="setup.css" />
+  </head>
+  <body>
+    <header>
+      <strong class="brand">Fleet Setup</strong>
+      <label class="check">From <select id="source" aria-label="Copy from fleet"></select></label>
+      <label class="check">To <select id="target" aria-label="Copy to fleet"></select></label>
+      <nav class="modes" aria-label="Part">
+        <button id="tab-config" type="button" aria-pressed="true">Fleet settings</button>
+        <button id="tab-roles" type="button" aria-pressed="false">Roles</button>
+        <button id="tab-branding" type="button" aria-pressed="false">Branding</button>
+      </nav>
+      <span class="grow"></span>
+      <select id="credential" aria-label="API key" hidden></select>
+      <button id="reload" type="button">Reload</button>
+      <button id="settings" type="button">Settings</button>
+    </header>
+    <main id="case"></main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

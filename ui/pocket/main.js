@@ -1,7 +1,7 @@
 // Pocket: phone-style moderation and station care. Pick a fleet once, then ban, unban,
 // dismiss reports, change the announcement or restart, a thumb away. Writes are the requests
 // classic makes; the server decides what this key may do.
-import { $, act, additionalOptions, ago, api, confirmBox, failure, h, list, loadKeys, loading, manageKeys, openSettings, openableFleets, parseTime, prefs, stationState, useKey, watchKeys }
+import { $, act, additionalOptions, ago, api, confirmBox, failure, h, list, loadKeys, loading, manageKeys, openSettings, openableFleets, parseTime, prefs, restartValue, stationState, useKey, watchKeys }
   from './core.js';
 
 const DURATIONS = [[60, '1 hour'], [1440, '1 day'], [10080, '7 days'], [43200, '30 days'], [-1, 'Permanent']];
@@ -34,7 +34,9 @@ async function guarded(title, load, back) {
   try {
     const nodes = await load();
     if (mine === ticket) screen(title, nodes, back);
-  } catch (err) { if (mine === ticket) screen(title, [failure(err)], back); }
+  } catch (err) {
+    if (mine === ticket) screen(title, [failure(err), h('button', { type: 'button', class: 'primary', text: 'Retry', onclick: () => guarded(title, load, back) })], back);
+  }
 }
 
 const VIEWS = {
@@ -123,10 +125,11 @@ function stationView(s) {
     announcement.value = unread ? '' : config?.['config.stationConfig.StationAnnouncement'] ?? '';
     const saveAnnouncement = h('button', { type: 'button', class: 'primary', text: 'Save announcement', disabled: unread, onclick: (event) => act(event.target,
       () => api('station.config.set', { stationId: s.station_id }, { 'config.stationConfig.StationAnnouncement': announcement.value }), 'Announcement saved.') });
+    let trigger = unread ? undefined : config?.['config.manualResetTrigger'];
     const restart = options ? h('button', { type: 'button', class: 'danger', text: 'Restart station', onclick: async (event) => {
       if (!(await confirmBox('Restart this station?', 'This crashes the server. It only comes back if autorestart is on.', 'Restart'))) return;
-      // The official dashboard restarts a station by setting this key to a new random number.
-      act(event.target, () => api('station.config.set', { stationId: s.station_id }, { 'config.manualResetTrigger': String(1 + Math.floor(Math.random() * 1000)) }), 'Restart sent.');
+      const value = restartValue(trigger);
+      if (await act(event.target, () => api('station.config.set', { stationId: s.station_id }, { 'config.manualResetTrigger': value }), 'Restart sent.')) trigger = value;
     } }) : null;
     return [card(null, row(h('strong', { text: station?.station_name ?? s.station_id }), h('span', { class: `pill ${state}`, text: label })),
       h('small', { text: `${station?.player_count ?? 0} players · version ${station?.version ?? '?'} · ${station?.region ?? ''}` }),

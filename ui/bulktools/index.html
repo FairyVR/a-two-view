@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A-Two-View: Bulk Tools</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tools.css" />
+  </head>
+  <body>
+    <header>
+      <strong class="brand">Bulk Tools</strong>
+      <select id="fleet" aria-label="Fleet"></select>
+      <nav class="modes" aria-label="Tool">
+        <button id="tab-settings" type="button" aria-pressed="true">Station settings</button>
+        <button id="tab-people" type="button" aria-pressed="false">People</button>
+      </nav>
+      <span class="grow"></span>
+      <select id="credential" aria-label="API key" hidden></select>
+      <button id="reload" type="button">Reload</button>
+      <button id="settings" type="button">Settings</button>
+    </header>
+    <main id="case"></main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

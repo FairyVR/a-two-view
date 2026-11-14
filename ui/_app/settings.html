@@ -47,8 +47,10 @@
           requests to Orion Drift. <span id="keys-count"></span></li>
         <li><strong>Key names and these settings</strong>: <code id="config-dir"></code> <span id="config-files"></span></li>
         <li><strong>Web data</strong>: <code id="web-dir"></code> <span id="web-size"></span>. Your interface
-          preferences (switches, chosen key, chosen fleet, chosen preset), which sections each key could open (kept an hour, so the app
-          starts faster), and the official dashboard window's sign-in and cached pages.</li>
+          preferences (switches, chosen key, chosen fleet, chosen preset, open tab, and your Custom preset's tabs, order and names), Bulk Tools' saved templates and its latest revert snapshot (a copy of the stations' own settings from before your last apply), which sections each key could open (kept an hour, so the app
+          starts faster), the ban reason templates you save in Mod Bench (a name, reason and suggested length per fleet,
+          offered by Mod Bench and classic's ban dialog, kept until you press Clear all in Mod Bench's template editor
+          or Forget saved preferences below), and the official dashboard window's sign-in and cached pages.</li>
         <li><strong>Only while the app is open</strong>: fleet logos and recent API answers (reused for a
           minute, so pages open faster). They are never written to disk.</li>
       </ul>
@@ -78,6 +80,16 @@
     </section>
 
     <p id="status" role="status"></p>
+
+    <dialog id="reload" aria-labelledby="reload-text">
+      <form method="dialog">
+        <p id="reload-text">The main window will reload. Unsaved edits there will be lost.</p>
+        <div class="row">
+          <button value="cancel" autofocus>Cancel</button>
+          <button value="ok" type="submit">Reload</button>
+        </div>
+      </form>
+    </dialog>
     <script src="settings.js"></script>
   </body>
 </html>

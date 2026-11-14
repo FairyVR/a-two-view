@@ -1,0 +1,5 @@
+{
+  "name": "Bulk Tools",
+  "description": "Do one thing to many: apply a settings template to several stations with a dry run, snapshot and revert; ban or give a role to a pasted list of names.",
+  "contract": 1
+}

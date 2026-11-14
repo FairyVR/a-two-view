@@ -1,6 +1,7 @@
 // Wallboard: one screen, every fleet, refreshed on a timer. Read-only on purpose: it is meant
 // to sit on a TV or a second monitor where nobody is clicking.
-import { $, allFleets, h, list, loadKeys, manageKeys, message, openSettings, openableFleets, prefs, stationState, useKey, watchKeys } from './core.js';
+import { $, allFleets, failure, h, list, loadKeys, loading as loadingBar, manageKeys, message, openSettings, openableFleets, prefs, stationState, useKey, watchKeys }
+  from './core.js';
 
 const EVERY_MS = 30_000;
 const ACCESS_MS = 5 * 60_000; // how long to trust which fleets this key can open
@@ -57,6 +58,7 @@ function tick() {
 }
 
 async function start() {
+  $('board').replaceChildren(loadingBar('Loading fleets'));
   const keys = await loadKeys();
   if (!keys.length) {
     $('board').replaceChildren(h('div', { class: 'empty' }, h('p', { text: 'No API key yet.' }),
@@ -78,5 +80,7 @@ $('all').checked = prefs.get('all') === '1';
 $('all').addEventListener('change', () => { prefs.set('all', $('all').checked ? '1' : '0'); load(); });
 $('credential').addEventListener('change', (event) => { useKey(event.target.value); load(); });
 const alertText = (err) => $('board').prepend(h('p', { class: 'error', role: 'alert', text: message(err) }));
-watchKeys(() => start().catch(alertText));
-start().catch(alertText);
+const startFailed = (err) => $('board').replaceChildren(failure(err),
+  h('button', { type: 'button', text: 'Retry', onclick: () => start().catch(startFailed) }));
+watchKeys(() => start().catch(startFailed));
+start().catch(startFailed);

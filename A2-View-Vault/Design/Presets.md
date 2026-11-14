@@ -10,6 +10,7 @@ Moderator and Event host for the first round.
 | Full dashboard (default) | the 8 official tabs | Fleet overview |
 | Moderator | Mod desk, Moderation, Players, Server Events | Mod desk |
 | Event host | Event desk, Events, Stations, Server Events | Event desk |
+| Custom | your pick, order and names (dialog in classic, stored as the `classic.customPreset` preference) | your pick |
 
 Rules:
 - A preset only changes what is **offered**. Every URL works under every preset.

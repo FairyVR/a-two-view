@@ -21,7 +21,7 @@ It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
   come from the manual `Build installers` workflow (`.github/workflows/build.yml`).
 
 Status: the shell (`crates/app`) and the packs work: `classic`, `explorer`, and the task packs
-`modbench`, `roster`, `stationcontrol`, `pocket`, plus the `wallboard` display (catalogue and
+`modbench`, `roster`, `stationcontrol`, `pocket`, `bulktools`, `fleetsetup`, plus the `wallboard` display (catalogue and
 backlog: `A2-View-Vault/Design/UI Packs.md`). `classic`
 has every fleet and station page of the official dashboard (list in
 `A2-View-Vault/Design/Dashboard Reference.md`); only the account and global admin pages are not

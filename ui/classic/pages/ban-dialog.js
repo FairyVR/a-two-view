@@ -3,6 +3,16 @@
 import { api, confirmDialog, failure, h, list } from '../lib.js';
 import { button, field, modal } from './moderation-common.js';
 
+// Ban templates are made in Mod Bench. All packs load from one origin, so they share this
+// storage key (ui/modbench/logic.js writes it). Storage may be unavailable.
+function savedTemplates(fleetId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`a2view.banTemplates.${fleetId}`) ?? '[]');
+    return (Array.isArray(saved) ? saved : []).filter(t => t && typeof t.name === 'string' && typeof t.reason === 'string' &&
+      Number.isInteger(t.duration) && (t.duration > 0 || t.duration === -1));
+  } catch { return []; }
+}
+
 export function banDialog({ fleetId, username, onDone }) {
   return modal('Ban player by username', (close, fresh) => {
     const names = h('datalist', { id: 'mod-player-names' });
@@ -16,6 +26,18 @@ export function banDialog({ fleetId, username, onDone }) {
     const custom = field('Custom value is in minutes', minutes);
     custom.hidden = true;
     duration.addEventListener('change', () => { custom.hidden = duration.value !== 'custom'; });
+    const templates = savedTemplates(fleetId);
+    const template = templates.length ? h('select', { class: 'select' }, h('option', { value: '', text: 'Choose a template...' }),
+      templates.map((t, i) => h('option', { value: String(i), text: t.name }))) : null;
+    template?.addEventListener('change', () => {
+      const t = templates[template.value];
+      if (!t) return;
+      reason.value = t.reason;
+      const preset = [...duration.options].some(option => option.value === String(t.duration));
+      duration.value = preset ? String(t.duration) : 'custom';
+      if (!preset) minutes.value = String(t.duration);
+      custom.hidden = preset;
+    });
     const status = h('div');
     let ticket = 0;
     name.addEventListener('input', async () => {
@@ -49,7 +71,7 @@ export function banDialog({ fleetId, username, onDone }) {
           onDone?.();
         } finally { pending = false; if (fresh()) submit.disabled = false; }
       }, { label: 'Ban' });
-    } }, field('Banning:', name), names, field('Reason for Ban', reason), field('Duration of Ban', duration), custom,
+    } }, field('Banning:', name), names, template && field('Template', template), field('Reason for Ban', reason), field('Duration of Ban', duration), custom,
     status, h('footer', {}, button('Close', close), submit));
   });
 }

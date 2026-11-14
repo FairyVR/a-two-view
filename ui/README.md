@@ -12,6 +12,8 @@ ui/
   stationcontrol/  station status, restart, quick controls, every setting with one Save
   pocket/      phone-style: ban, unban, dismiss reports, announcement, restart
   wallboard/   big-screen live view for a TV or second monitor (display only)
+  bulktools/   do one thing to many: settings template to many stations (dry run, snapshot, revert), bulk ban or role by username
+  fleetsetup/  copy fleet settings and roles from one fleet to another; edit name, description, colours, logo, access
   _app/        app-owned pages (the API key window). Not a pack.
 ```
 

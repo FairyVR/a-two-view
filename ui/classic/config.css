@@ -9,6 +9,7 @@
 .config-section > summary { display: flex; align-items: center; gap: 1rem; cursor: pointer; list-style: none; }
 .config-section > summary::-webkit-details-marker { display: none; }
 .config-section > summary::after { content: "▾"; margin-left: auto; transition: transform .15s; }
+@media (prefers-reduced-motion: reduce) { .config-section > summary::after { transition: none; } }
 .config-section[open] > summary::after { transform: rotate(180deg); }
 .config-content { display: grid; gap: 1rem; margin-top: 1rem; }
 .config-note { margin: 0; opacity: .8; }

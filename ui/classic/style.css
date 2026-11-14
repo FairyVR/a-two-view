@@ -80,7 +80,7 @@ pre { margin: 0; padding: 1rem; background: rgb(var(--surface-800)); border-radi
 .btn-lg { padding: .75rem 1.75rem; font-size: 1.125rem; line-height: 1.75rem; }
 .input, .textarea { width: 100%; padding: .5rem .75rem; font: inherit; color: #fff; background: rgb(var(--surface-700)); border: 1px solid rgb(var(--surface-500)); border-radius: var(--rounded); }
 .input:hover, .textarea:hover, .select:hover { border-color: rgb(var(--surface-400)); }
-.input:focus, .textarea:focus, .select:focus { border-color: rgb(var(--primary-500)); outline: none; }
+.input:focus, .textarea:focus, .select:focus { border-color: rgb(var(--primary-500)); } /* the :focus-visible ring still shows */
 .field { display: grid; gap: .25rem; font-size: .875rem; }
 .form { display: grid; gap: 1rem; }
 .form footer, .modal footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
@@ -89,6 +89,10 @@ pre { margin: 0; padding: 1rem; background: rgb(var(--surface-800)); border-radi
 .modal::backdrop { background: rgb(var(--surface-900) / .5); }
 .modal > * + * { margin-top: 1rem; }
 .modal .h3 { font-size: 1.5rem; line-height: 2rem; font-weight: 700; }
+/* The Custom preset dialog (custom-preset.js). */
+.preset-tabs { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.preset-tabs li { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) auto auto; align-items: center; gap: .5rem; }
+.preset-on { display: flex; align-items: center; gap: .5rem; }
 .select { padding: .375rem 2rem .375rem .5rem; font: inherit; font-size: .875rem; color: #fff; background-color: rgb(var(--surface-700)); border: 1px solid rgb(var(--surface-500)); border-radius: var(--rounded); }
 .toggle { display: inline-flex; align-items: center; gap: .75rem; cursor: pointer; }
 .toggle input { appearance: none; width: 3rem; height: 1.5rem; margin: 0; border-radius: 999px; background: rgb(var(--surface-500)); position: relative; cursor: pointer; transition: background .2s; }

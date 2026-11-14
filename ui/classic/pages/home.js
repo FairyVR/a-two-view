@@ -1,9 +1,35 @@
 // "/" : the fleet picker.
-import { api, canRead, failure, fleetLogo, h, icon, invoke, list, loadingBar, pager, prefs, refreshButton, rerender, show, statusChip, toggle }
+import { api, canRead, dialog, failure, fleetLogo, h, icon, invoke, list, loadingBar, pager, prefs, refresh, refreshButton, rerender, show, statusChip, toggle }
   from '../lib.js';
 
 let page = 1;
 export const resetHome = () => { page = 1; };
+
+// The official fleet picker's "Create New Fleet" (fleet.create). Always offered: the server decides.
+// A new fleet's id, if the answer carries one, opens it; otherwise the list is asked again.
+const createFleet = () => dialog('Create New Fleet', (close) => {
+  const name = h('input', { class: 'input', type: 'text', required: true, placeholder: 'Enter fleet name...' });
+  const status = h('div');
+  const go = h('button', { class: 'btn ghost-primary', type: 'submit', text: 'Create Fleet' });
+  const submit = async (event) => {
+    event.preventDefault();
+    go.disabled = true;
+    try {
+      const made = await api('fleet.create', {}, { fleet_name: name.value.trim() });
+      close();
+      if (typeof made?.fleet_id === 'string' && made.fleet_id) location.hash = `#/fleets/${encodeURIComponent(made.fleet_id)}`;
+      else refresh();
+    } catch (err) {
+      status.replaceChildren(failure(err));
+      go.disabled = false;
+    }
+  };
+  return h('form', { class: 'form', onsubmit: submit },
+    h('p', { text: 'This creates a new fleet in the dashboard. You can then hook it up to an actual game server.' }),
+    h('label', { class: 'field' }, 'Fleet Name', name),
+    status,
+    h('footer', {}, h('button', { class: 'btn filled-surface', type: 'button', text: 'Cancel', onclick: close }), go));
+});
 
 export default async function home({ fresh }) {
   const onlineOnly = prefs.get('onlineFleets') === '1';
@@ -23,7 +49,9 @@ export default async function home({ fresh }) {
     h('div', { class: 'toolbar' },
       h('div', { class: 'toolbar' }, toggle('Only show online fleets', 'onlineFleets', firstPage),
         toggle('Only fleets this key can open', 'myFleets', firstPage, true)),
-      refreshButton()),
+      h('div', { class: 'toolbar' },
+        h('button', { class: 'btn ghost-primary', type: 'button', onclick: createFleet }, 'Create new Fleet', icon('plus')),
+        refreshButton())),
     loading,
     h('table', { class: 'table interactive' },
       h('thead', {}, h('tr', {},
@@ -49,28 +77,36 @@ export default async function home({ fresh }) {
       page,
     });
     if (!fresh()) return;
-    let fleets = list(data?.items).sort((a, b) => String(a.fleet_name ?? '').localeCompare(String(b.fleet_name ?? '')));
-    if (mineOnly) {
-      status.textContent = 'Checking which fleets this key can open…';
-      const open = await Promise.all(fleets.map((item) => canRead('fleet.get', { fleetId: item.fleet_id })));
-      if (!fresh()) return;
-      fleets = fleets.filter((_, index) => open[index]);
-      status.textContent = '';
-    }
-    for (const item of fleets) {
+    const fleets = list(data?.items).sort((a, b) => String(a.fleet_name ?? '').localeCompare(String(b.fleet_name ?? '')));
+    const makeRow = (item) => {
       const stations = list(item.stations);
       const online = stations.some((station) => station.online);
       const players = stations.reduce((sum, station) => sum + (Number(station.player_count) || 0), 0);
       const href = `#/fleets/${encodeURIComponent(item.fleet_id)}`;
-      body.append(
-        h('tr', { onclick: () => { location.hash = href; } },
-          h('td', { class: 'hide-sm logo-cell' }, fleetLogo(item.fleet_id, 'fleet-logo')),
-          h('td', {}, h('a', { class: 'h5', href, text: item.fleet_name ?? item.fleet_id })),
-          h('td', { class: 'hide-sm' }, statusChip(online ? 'ok' : 'bad', online ? 'Online' : 'Offline')),
-          h('td', { class: 'num h5', text: String(players) })),
-      );
+      return h('tr', { onclick: () => { location.hash = href; } },
+        h('td', { class: 'hide-sm logo-cell' }, fleetLogo(item.fleet_id, 'fleet-logo', item.config?.logo)),
+        h('td', {}, h('a', { class: 'h5', href, text: item.fleet_name ?? item.fleet_id })),
+        h('td', { class: 'hide-sm' }, statusChip(online ? 'ok' : 'bad', online ? 'Online' : 'Offline')),
+        h('td', { class: 'num h5', text: String(players) }));
+    };
+    // Each row shows as soon as its check answers, still in name order.
+    // Rows are made on first show, so no logo is fetched for a fleet this key cannot open.
+    // A row goes in before the next shown one, so rows already there (and focus) stay put.
+    const rows = [];
+    const showRow = (index) => {
+      const next = rows.find((row, later) => row && later > index);
+      body.insertBefore(rows[index] = makeRow(fleets[index]), next ?? null);
+    };
+    if (!mineOnly) fleets.forEach((_, index) => showRow(index));
+    else {
+      status.textContent = 'Checking which fleets this key can open…';
+      await Promise.all(fleets.map((item, index) => canRead('fleet.get', { fleetId: item.fleet_id }).then((yes) => {
+        if (yes && fresh()) showRow(index);
+      })));
+      if (!fresh()) return;
+      status.textContent = '';
     }
-    if (!fleets.length) status.textContent = mineOnly ? 'This key cannot open any fleet on this page.' : 'No fleets available';
+    if (!rows.some(Boolean)) status.textContent = mineOnly ? 'This key cannot open any fleet on this page.' : 'No fleets available';
     pages.replaceWith(pager(page, Number(data?.page?.pages) || 1, (to) => {
       page = to;
       rerender();
