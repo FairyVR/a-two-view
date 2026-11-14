@@ -1,0 +1,5 @@
+{
+  "name": "Fleet Setup",
+  "description": "Copy one fleet's setup to another: fleet settings and roles with their permissions, with a dry run; and edit a fleet's name, description, colours, logo and access.",
+  "contract": 1
+}
