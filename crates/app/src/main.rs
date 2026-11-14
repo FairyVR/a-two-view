@@ -479,7 +479,12 @@ mod tests {
     use tauri::webview::InvokeRequest;
     use tauri::{App, WebviewWindow};
 
-    const LOCAL: &str = "tauri://localhost";
+    // The origin app pages load from: Tauri serves them over http://tauri.localhost on Windows.
+    const LOCAL: &str = if cfg!(windows) {
+        "http://tauri.localhost"
+    } else {
+        "tauri://localhost"
+    };
 
     fn app() -> App<MockRuntime> {
         builder(mock_builder())
