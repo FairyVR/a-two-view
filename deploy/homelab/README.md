@@ -38,4 +38,4 @@ For Homepage, add the following group or the tile under an existing group in `~/
 
 Open the tile from Homepage to verify navigation. Homepage health probes lack the user's Serve identity, so omit a monitor on this tile.
 
-To roll back, remove the Homepage tile, run `tailscale serve --https=8444 off` and stop this stack with `docker compose down`. Preserve the protected key file if you plan to redeploy. Updating the source and rebuilding the Compose image updates the web app. The server-level `A2VIEW_ADDITIONAL_OPTIONS=true` setting enables protected fleet and station operations after restart.
+To roll back, remove the Homepage tile, run `tailscale serve --https=8444 off` and stop this stack with `docker compose down`. Preserve the protected key file if you plan to redeploy. Updating the source and rebuilding the Compose image updates the web app. Classic’s **Settings** shows whether Additional options is enabled. To show the protected fleet and station operations, set `A2VIEW_ADDITIONAL_OPTIONS=true` in the stack’s `.env` and run `docker compose up -d` to recreate the service.

@@ -20,19 +20,20 @@ export default function stationOverview({ stationId, station }) {
       rerender();
     });
   const row = (label, value) => h('tr', {}, h('th', { scope: 'row', text: label }), h('td', {}, value));
-  show(
-    h('h2', { class: 'h2', text: 'Welcome to ' }, name),
+  const details = h('section', { class: 'station-details', 'aria-labelledby': 'station-title' },
+    h('h1', { class: 'h2', id: 'station-title', text: 'Welcome to ' }, name),
     h('table', { class: 'table st-info' }, h('tbody', {},
       row('Name', String(station.station_name ?? '')),
       row('Started', ago(station.created)),
       row('Region', String(station.region ?? '')),
-      row('IP', String(station.ip ?? '')),
+      row('IP', String(station.ip ?? '—')),
       row('Session ID', String(station.session_id ?? '-')),
       row('Version', String(station.version ?? '-')),
-      row('Online', statusChip(station.online ? 'ok' : 'bad', station.online ? 'Online' : 'Offline')),
-      // Restarting crashes the server, so it is one of the additional options (off by default).
-      appSettings.additionalOptions && row('Restart', h('button',
-        { class: 'btn ghost-primary', type: 'button', 'aria-label': 'Restart station', title: 'Restart station', onclick: restart },
-        icon('refresh'))))),
-  );
+      row('Online', statusChip(station.online ? 'ok' : 'bad', station.online ? 'Online' : 'Offline')))),
+    appSettings.additionalOptions && h('div', { class: 'station-controls' },
+      h('button', { class: 'btn ghost-primary', type: 'button', onclick: restart },
+        icon('refresh'), 'Restart station')));
+  show(h('div', { class: 'station-overview' }, details,
+    h('div', { class: 'station-art', 'aria-hidden': 'true' },
+      h('img', { src: 'station-overview.webp', alt: '', width: 2227, height: 1155 }))));
 }

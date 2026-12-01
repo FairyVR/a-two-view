@@ -11,6 +11,13 @@
 <body>
   <main>
     <header><h1>A-Two-View</h1><span aria-hidden="true"><kbd>/</kbd> to search</span></header>
+    <section id="additional-options" hidden>
+      <h2>Additional options</h2>
+      <p id="additional-options-status" role="status">Checking server settings…</p>
+      <p>These options show Restart station, Migrate To Fleet, Delete Station, and Delete Fleet where your API key has access.</p>
+      <p id="additional-options-help" hidden>To enable them, set <code>A2VIEW_ADDITIONAL_OPTIONS=true</code> on the homelab server and recreate the A-Two-View service.</p>
+      <p><a href="/classic/index.html">Open Fleet dashboard</a></p>
+    </section>
     <label for="search">Find a fleet, station, or player</label>
     <input id="search" type="search" placeholder="Search by name or ID" autocomplete="off" autofocus>
     <p id="status" role="status"></p>

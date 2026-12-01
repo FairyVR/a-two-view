@@ -24,7 +24,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       document.querySelector('#advanced-tools').addEventListener('click', () => {
         sessionStorage.setItem(key, '1');
-        location.assign('/tools?tools=1');
+        location.assign('/tools?settings=1');
       });
     });
   }
@@ -45,7 +45,7 @@
       case 'settings_get': return { ...(await request('web_settings')), uiPack: current };
       case 'ui_packs_list': return Object.entries(packs).map(([id, name]) => ({ id, name, description: '', contract: 1 }));
       case 'settings_update': location.assign(packUrl(args?.patch?.uiPack)); return;
-      case 'settings_open': location.assign(args?.section === 'data' ? '/tools?data=1' : '/tools?tools=1'); return;
+      case 'settings_open': location.assign(args?.section === 'data' ? '/tools?data=1' : '/tools?settings=1'); return;
       case 'credentials_manage': location.assign('/tools?setup=1'); return;
       case 'dashboard_open': window.open('https://dashboard.oriondrift.net', '_blank', 'noopener,noreferrer'); return;
       default: return request(command, args, signal);

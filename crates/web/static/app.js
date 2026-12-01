@@ -3,11 +3,22 @@ const status = document.querySelector('#status');
 const results = document.querySelector('#results');
 const tools = document.querySelector('#tools');
 const query = new URLSearchParams(location.search);
-tools.open = query.has('tools');
+tools.open = query.has('tools') || query.has('settings');
 document.querySelector('#data').hidden = !query.has('data');
 document.querySelector('#setup').hidden = !query.has('setup');
 
 const invoke = window.__TAURI__.core.invoke;
+if (query.has('settings')) {
+  document.querySelector('#additional-options').hidden = false;
+  search.removeAttribute('autofocus');
+  const optionsStatus = document.querySelector('#additional-options-status');
+  invoke('web_settings').then(({ additionalOptions }) => {
+    optionsStatus.textContent = additionalOptions ? 'Enabled on this server.' : 'Disabled on this server.';
+    document.querySelector('#additional-options-help').hidden = additionalOptions;
+  }, () => {
+    optionsStatus.textContent = 'Could not read Additional options from this server.';
+  });
+}
 const list = (data) => Array.isArray(data) ? data : data?.items ?? [];
 const encode = (value) => encodeURIComponent(value);
 let fleets = [];
