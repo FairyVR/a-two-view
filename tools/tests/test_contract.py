@@ -112,10 +112,12 @@ class CheckJs(unittest.TestCase):
         out = subprocess.run(["sh", "tools/check-js.sh", "--list"], cwd=REPO, capture_output=True, text=True, check=True)
         listed = {file: mode for mode, file in (line.split(" ", 1) for line in out.stdout.splitlines())}
         scripts = set((REPO / "ui").rglob("*.js")) | set((REPO / "ui/tests").glob("*.mjs")) | {REPO / "tools/preview/stub.js"}
+        scripts.update((REPO / "crates/web/static").glob("*.js"))
         self.assertEqual(sorted(str(p.relative_to(REPO)) for p in scripts), sorted(listed))
         self.assertEqual(listed["ui/classic/main.js"], "module")
         self.assertEqual(listed["ui/explorer/main.js"], "classic")
         self.assertEqual(listed["ui/_app/keys.js"], "classic")
+        self.assertEqual(listed["crates/web/static/bridge.js"], "classic")
 
 
 if __name__ == "__main__":

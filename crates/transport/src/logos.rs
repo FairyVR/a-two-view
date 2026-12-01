@@ -55,7 +55,7 @@ struct Entry {
     image: Option<String>,
     failed_at: Option<Instant>,
     /// Held while this address is fetched, so callers asking at the same time share one fetch.
-    fetching: Arc<tauri::async_runtime::Mutex<()>>,
+    fetching: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl Entry {
@@ -73,6 +73,12 @@ pub struct Logos {
     /// Fleet id → its logo address as last seen in an API answer, and what fetching it gave.
     entries: Mutex<HashMap<String, Entry>>,
     client: reqwest::Client,
+}
+
+impl Default for Logos {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Logos {

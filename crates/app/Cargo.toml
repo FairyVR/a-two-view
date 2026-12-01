@@ -11,6 +11,7 @@ tauri-build = "2"
 
 [dependencies]
 a2view-core = { path = "../core" }
+a2view-transport = { path = "../transport" }
 keyring = "4"
 reqwest = { version = "0.13", features = ["json"] }
 serde = { version = "1", features = ["derive"] }
