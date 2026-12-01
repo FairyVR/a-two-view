@@ -6,7 +6,7 @@ use axum::{
     extract::{DefaultBodyLimit, Path, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, Uri, header},
     middleware::{self, Next},
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
 use serde::Deserialize;
@@ -94,6 +94,10 @@ fn routes(app: Arc<App>) -> Router {
     Router::new()
         .route(
             "/",
+            get(|| async { Redirect::temporary("/classic/index.html") }),
+        )
+        .route(
+            "/tools",
             get(|| async { html(include_str!("../static/index.html")) }),
         )
         .route(
@@ -336,15 +340,13 @@ mod tests {
                 .status(),
             StatusCode::FORBIDDEN
         );
-        assert_eq!(
-            home(authority)
-                .header("tailscale-user-login", login)
-                .send()
-                .await
-                .unwrap()
-                .status(),
-            StatusCode::OK
-        );
+        let landing = home(authority)
+            .header("tailscale-user-login", login)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(landing.status(), StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(landing.headers()[header::LOCATION], "/classic/index.html");
 
         let command = |body: Value| {
             client

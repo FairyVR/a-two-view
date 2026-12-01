@@ -11,6 +11,23 @@
     explorer: 'Endpoint explorer',
   };
   const current = location.pathname.split('/')[1];
+  const key = 'a2view-tools-opened';
+  const unlocked = sessionStorage.getItem(key) === '1';
+  const classic = '/classic/index.html';
+  const customize = unlocked && new URLSearchParams(location.search).has('customize');
+  if (!unlocked && current !== 'classic') {
+    location.replace(classic);
+    return;
+  }
+  if (current === 'classic' && !customize) {
+    document.documentElement.dataset.classicHome = '';
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelector('#advanced-tools').addEventListener('click', () => {
+        sessionStorage.setItem(key, '1');
+        location.assign('/tools?tools=1');
+      });
+    });
+  }
   const packUrl = (id) => Object.hasOwn(packs, id) ? `/${id}/index.html` : '/';
   async function request(command, args, signal) {
     const response = await fetch('/api/invoke', {
@@ -28,8 +45,8 @@
       case 'settings_get': return { ...(await request('web_settings')), uiPack: current };
       case 'ui_packs_list': return Object.entries(packs).map(([id, name]) => ({ id, name, description: '', contract: 1 }));
       case 'settings_update': location.assign(packUrl(args?.patch?.uiPack)); return;
-      case 'settings_open': location.assign(args?.section === 'data' ? '/?data=1' : '/?tools=1'); return;
-      case 'credentials_manage': location.assign('/?setup=1'); return;
+      case 'settings_open': location.assign(args?.section === 'data' ? '/tools?data=1' : '/tools?tools=1'); return;
+      case 'credentials_manage': location.assign('/tools?setup=1'); return;
       case 'dashboard_open': window.open('https://dashboard.oriondrift.net', '_blank', 'noopener,noreferrer'); return;
       default: return request(command, args, signal);
     }
