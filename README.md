@@ -8,7 +8,14 @@ customizable alternative to the official dashboard. Successor to
 > UI has every fleet and station page of the official dashboard; only the account and global
 > admin pages are not built. None of it has been tried with a real API key yet.
 
-## How it works
+## Browser and homelab
+
+A search-first web home opens the same tool packs for moderation, roles, station controls,
+events and bulk operations when you need them. Run `cargo run --locked -p a2view-web` from
+the repository root and open <http://127.0.0.1:8766>. See the [private homelab deployment
+guide](deploy/homelab/README.md) for a live API key, Tailscale access, and a Homepage tile.
+
+## Desktop app
 
 - **Tauri 2**: Rust handles every API call and keeps keys out of the interface.
 - **UI packs**: the interface is swappable, so very different UIs can exist side by side.
@@ -22,6 +29,8 @@ customizable alternative to the official dashboard. Successor to
 | Path | What |
 | --- | --- |
 | `crates/core` | Endpoint registry and URL building (no UI, no network) |
+| `crates/web` | Search-first browser home and private HTTP bridge |
+| `crates/transport` | Shared API client, endpoint guards, and fleet logos |
 | `crates/app` | The Tauri desktop shell: window, commands, HTTP, key storage |
 | `ui/` | UI packs: `classic` (the default), `explorer`, `modbench`, `roster`, `stationcontrol`, `pocket`, `bulktools`, `fleetsetup`, `wallboard`. See [`ui/README.md`](ui/README.md) to make one |
 | `tools/preview` | Serves any pack to a browser with fake data, no app build or key needed |

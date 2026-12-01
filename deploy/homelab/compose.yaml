@@ -1,0 +1,24 @@
+services:
+  a-two-view:
+    image: a-two-view-web:local
+    build:
+      context: ${A2VIEW_SOURCE_DIR:-../..}
+      dockerfile: deploy/homelab/Dockerfile
+    network_mode: host
+    user: "${A2VIEW_UID:-1000}:${A2VIEW_GID:-1000}"
+    environment:
+      A2VIEW_PORT: "8766"
+      A2VIEW_ORIGIN: "${A2VIEW_ORIGIN:?Set the Tailscale HTTPS origin}"
+      A2VIEW_TAILSCALE_LOGIN: "${A2VIEW_TAILSCALE_LOGIN:?Set the allowed Tailscale login}"
+      A2VIEW_KEY_FILE: /run/secrets/orion-key
+      A2VIEW_ADDITIONAL_OPTIONS: "${A2VIEW_ADDITIONAL_OPTIONS:-false}"
+    volumes:
+      - ./orion.secret:/run/secrets/orion-key:ro
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    cpus: 0.5
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"

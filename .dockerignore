@@ -1,0 +1,15 @@
+**
+!Cargo.toml
+!Cargo.lock
+!crates/
+!crates/**
+!ui/
+!ui/**
+!deploy/
+!deploy/homelab/
+!deploy/homelab/Dockerfile
+**/.env*
+**/*.secret
+**/secrets/
+**/od-key.txt
+crates/app/gen/

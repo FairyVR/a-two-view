@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>A-Two-View</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/bridge.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><h1>A-Two-View</h1><span aria-hidden="true"><kbd>/</kbd> to search</span></header>
+    <label for="search">Find a fleet, station, or player</label>
+    <input id="search" type="search" placeholder="Search by name or ID" autocomplete="off" autofocus>
+    <p id="status" role="status"></p>
+    <ul id="results" aria-label="Search results"></ul>
+    <section id="data" hidden>
+      <h2>Your data</h2>
+      <p>The server reads its Orion Drift key from a private file. It sends the key only to Orion Drift's API. This browser stores tool preferences, templates, and the latest bulk revert snapshot. You can remove these in your browser's site settings.</p>
+    </section>
+    <section id="setup" hidden>
+      <h2>API key</h2>
+      <p>Set <code>A2VIEW_KEY_FILE</code> on the server and restart the service to connect or replace its key.</p>
+    </section>
+    <details id="tools">
+      <summary>Tools</summary>
+      <nav aria-label="A-Two-View tools">
+        <a href="/classic/index.html">Fleet dashboard and events</a>
+        <a href="/stationcontrol/index.html">Station controls</a>
+        <a href="/modbench/index.html">Moderation</a>
+        <a href="/roster/index.html">People and roles</a>
+        <a href="/bulktools/index.html">Bulk operations</a>
+        <a href="/fleetsetup/index.html">Fleet setup</a>
+        <a href="/pocket/index.html">Pocket controls</a>
+        <a href="/wallboard/index.html">Live wallboard</a>
+        <a href="/explorer/index.html">Endpoint explorer</a>
+      </nav>
+    </details>
+  </main>
+</body>
+</html>

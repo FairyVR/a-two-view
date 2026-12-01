@@ -23,4 +23,5 @@ for dir in ui/*/; do
 done
 for file in ui/tests/*.mjs; do check module "$file"; done
 check classic tools/preview/stub.js
+for file in crates/web/static/*.js; do check classic "$file"; done
 exit $status

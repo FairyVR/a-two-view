@@ -1,7 +1,6 @@
 # Your data in A-Two-View
 
-Everything A-Two-View keeps stays on your computer. There is no A-Two-View server, no
-account, no analytics and no tracking. The app shows the same account of this in
+In the desktop app, A-Two-View stores data on your computer. The desktop app describes this in
 **Settings > Your data**, with the real folder paths and sizes on your machine.
 
 ## Kept on your computer
@@ -38,3 +37,16 @@ security policy blocks it, and they ask the app for everything.
   configs). That is the same as saving it from the official dashboard.
 - To remove everything: delete your keys in **Settings > API keys** (this removes them from
   the keyring), then delete the two folders above.
+
+## Self-hosted web app
+
+The Chromebook runs the optional web server. It reads the Orion Drift key from a file
+supplied by the operator and uses it only for requests to the fixed Orion Drift API.
+The browser receives a credential label and API answers. Use a scoped key since the
+authorized browser can perform reads and writes the key permits. Fleet logos are fetched
+by the server from allowed HTTPS image hosts without the API key.
+
+Tailscale Serve forwards the signed-in user's login to the service for access control.
+The browser stores pack preferences, saved templates, and the latest bulk revert
+snapshot for this origin. Clear the site's browser storage to remove them. The service
+keeps the active key and logo cache in memory and has no database or analytics.

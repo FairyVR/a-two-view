@@ -3,7 +3,7 @@
 Guidance for AI agents working in this repo (Claude Code and Codex both work here).
 `CLAUDE.md` imports this file, so edit this one.
 
-**A-Two-View** is a Rust desktop client for Orion Drift (A2) fleets and stations: a faster,
+**A-Two-View** is a Rust desktop and self-hosted browser client for Orion Drift (A2) fleets and stations: a faster,
 far more customizable alternative to the official dashboard at `dashboard.oriondrift.net`.
 It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
 
@@ -72,6 +72,10 @@ built. None of it has been tried with a real API key yet.
 
 ## Layout
 
+- `crates/web` — loopback web server, minimal search home and same-origin pack bridge.
+  See `deploy/homelab/README.md` for authenticated Tailscale deployment. Local browser mode
+  trusts loopback processes. Serve mode requires the configured origin and operator login.
+- `crates/transport` — HTTP, endpoint guards and logo loading shared by desktop and web.
 - `crates/core` — `a2view-core`: endpoint registry and URL building. No UI, no network.
 - `crates/app` — `a2view`: the Tauri shell. `main.rs` (commands, windows), `http.rs`
   (the API call), `store.rs` (settings, key index, OS keyring), `capabilities/` (who may

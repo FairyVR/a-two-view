@@ -12,7 +12,8 @@ export default async function players(context) {
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Search for a user...' });
   const amount = h('select', { class: 'input', onchange: () => { page = 1; load(); } },
     ...[16, 32, 64, 128].map((n) => h('option', { value: n, text: n })));
-  let query = '';
+  let query = new URLSearchParams(location.search).get('player') ?? '';
+  search.value = query;
   const form = h('form', { class: 'people-search', onsubmit: (event) => {
     event.preventDefault(); query = search.value.trim(); page = 1; load();
   } }, field('Search for a user', search), h('button', { class: 'btn ghost-primary', type: 'submit', text: 'Search' }));
