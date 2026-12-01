@@ -35,5 +35,5 @@ export default function stationOverview({ stationId, station }) {
         icon('refresh'), 'Restart station')));
   show(h('div', { class: 'station-overview' }, details,
     h('div', { class: 'station-art', 'aria-hidden': 'true' },
-      h('img', { src: 'station-overview.webp', alt: '', width: 1280, height: 853 }))));
+      h('img', { src: 'station-overview.webp', alt: '', width: 2227, height: 1155 }))));
 }

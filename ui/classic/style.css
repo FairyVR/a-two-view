@@ -36,6 +36,8 @@ code { color: rgb(var(--primary-400)); background: rgb(var(--primary-500) / .12)
 /* App bar */
 .app-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding: 1rem; background: rgb(var(--surface-800)); }
 .brand { grid-column: 1; font-size: 1.25rem; line-height: 1.75rem; text-transform: uppercase; }
+.brand { display: flex; align-items: center; gap: .65rem; }
+.brand-icon { flex: 0 0 auto; }
 .brand:hover { opacity: .8; }
 .trail { grid-column: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .75rem 1rem; font-size: .875rem; }
 @media (max-width: 640px) { .wide { display: none; } }
