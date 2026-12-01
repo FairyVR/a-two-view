@@ -63,13 +63,16 @@ function render(term, players = [], playerState = '') {
     }
   }
   for (const player of players) {
-    const name = typeof player === 'string' ? player : player.display_name || player.username || player.user_id;
+    const name = typeof player === 'string' ? player : player?.display_name || player?.username || player?.user_id;
     if (!name) continue;
     rows.push(row(String(name), player.user_id ? `Player · ${player.user_id}` : 'Player', [
-      ...(player.user_id ? fleets.filter((fleet) => fleet.fleet_id).map((fleet) => [
-        `Open in ${fleet.fleet_name || fleet.fleet_id}`,
-        `/classic/index.html#/fleets/${encode(fleet.fleet_id)}/players/${encode(player.user_id)}`,
-      ]) : []),
+      ...fleets.filter((fleet) => fleet.fleet_id).map((fleet) => {
+        const base = `#/fleets/${encode(fleet.fleet_id)}/players`;
+        const href = player.user_id
+          ? `/classic/index.html${base}/${encode(player.user_id)}`
+          : `/classic/index.html?player=${encode(name)}${base}`;
+        return [`Open in ${fleet.fleet_name || fleet.fleet_id}`, href];
+      }),
       ['People and roles', '/roster/index.html'], ['Moderation', '/modbench/index.html'],
     ]));
   }
