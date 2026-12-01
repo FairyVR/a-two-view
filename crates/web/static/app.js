@@ -21,8 +21,15 @@ async function api(endpointId, params, signal) {
   throw new Error(`Orion Drift returned HTTP ${result.status}.`);
 }
 
-function row(name, context, links) {
+function row(name, context, links, existing) {
+  const key = JSON.stringify([name, context, links]);
+  const previous = existing.get(key);
+  if (previous) {
+    existing.delete(key);
+    return previous;
+  }
   const li = document.createElement('li');
+  li.dataset.key = key;
   const details = document.createElement('details');
   const title = document.createElement('summary');
   title.append(name);
@@ -44,13 +51,14 @@ function row(name, context, links) {
 function render(term, players = [], playerState = '') {
   const matches = (name, id) => [name, id].some((value) => String(value ?? '').toLowerCase().includes(term));
   const rows = [];
+  const existing = new Map(Array.from(results.children, (node) => [node.dataset.key, node]));
   for (const fleet of fleets) {
     if (!fleet.fleet_id) continue;
     const base = `/classic/index.html#/fleets/${encode(fleet.fleet_id)}`;
     if (matches(fleet.fleet_name, fleet.fleet_id)) {
       rows.push(row(fleet.fleet_name || fleet.fleet_id, 'Fleet', [
         ['Overview', base], ['Stations', `${base}/stations`], ['People', `${base}/players`],
-      ]));
+      ], existing));
     }
     if (!term) continue;
     for (const station of list(fleet.stations)) {
@@ -59,7 +67,7 @@ function render(term, players = [], playerState = '') {
       rows.push(row(station.station_name || station.station_id, context.filter(Boolean).join(' · '), [
         ['Station details', `${base}/stations/${encode(station.station_id)}`],
         ['Station controls', '/stationcontrol/index.html'],
-      ]));
+      ], existing));
     }
   }
   for (const player of players) {
@@ -74,9 +82,16 @@ function render(term, players = [], playerState = '') {
         return [`Open in ${fleet.fleet_name || fleet.fleet_id}`, href];
       }),
       ['People and roles', '/roster/index.html'], ['Moderation', '/modbench/index.html'],
-    ]));
+    ], existing));
   }
-  results.replaceChildren(...rows.slice(0, 40));
+  // Keep unchanged results mounted while an asynchronous player search completes.
+  // This preserves expanded rows and keyboard focus.
+  const visible = rows.slice(0, 40);
+  for (const [index, node] of visible.entries()) {
+    const current = results.children[index];
+    if (node !== current) results.insertBefore(node, current ?? null);
+  }
+  while (results.children.length > visible.length) results.lastElementChild.remove();
   status.textContent = [indexState, playerState, rows.length > 40 ? 'Showing the first 40 results. Refine your search.' : '',
     !rows.length && term && !indexState && !playerState ? 'No matches.' : ''].filter(Boolean).join(' ');
 }
