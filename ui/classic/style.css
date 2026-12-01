@@ -150,3 +150,13 @@ progress:indeterminate { background: linear-gradient(90deg, rgb(var(--primary-50
 .privacy-note .icon { color: rgb(var(--success-500)); }
 .privacy-note button { padding: 0; border: 0; background: none; font: inherit; color: rgb(var(--primary-500)); cursor: pointer; }
 .privacy-note button:hover { text-decoration: underline; }
+
+/* The private web landing page keeps interface controls at the end of the document. */
+.advanced-footer { display: none; }
+[data-classic-home] { height: auto; min-height: 100%; }
+[data-classic-home] body { height: auto; min-height: 100vh; }
+[data-classic-home] main { flex: 1 0 auto; overflow: visible; }
+[data-classic-home] .app-bar .trail,
+[data-classic-home] .privacy-note { display: none; }
+[data-classic-home] .advanced-footer { display: flex; justify-content: flex-end; padding: 1rem; }
+#advanced-tools { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: transparent; color: white; cursor: pointer; }

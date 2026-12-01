@@ -23,5 +23,9 @@ export function customPreset() {
 }
 export const saveCustomPreset = (preset) => prefs.set('customPreset', JSON.stringify(preset));
 
-export const presetId = () => (Object.hasOwn(PRESETS, prefs.get('preset')) ? prefs.get('preset') : 'full');
+export const presetId = () => {
+  if (document.documentElement?.hasAttribute('data-classic-home')) return 'full';
+  const saved = prefs.get('preset');
+  return Object.hasOwn(PRESETS, saved) ? saved : 'full';
+};
 export const currentPreset = () => (presetId() === 'custom' ? customPreset() : PRESETS[presetId()]);

@@ -106,7 +106,11 @@ function route() {
         h('h4', { class: 'h4', text: 'Please ' },
           h('button', { class: 'btn btn-sm ghost-primary', type: 'button', text: 'Add an API key', onclick: manageKeys }))));
   }
-  if (section === 'fleets' && id) return fleetView(id, current, rest.filter(Boolean), fresh);
+  if (section === 'fleets' && id) {
+    const tab = document.documentElement.hasAttribute('data-classic-home')
+      && DESK_TABS.some(([slug]) => slug === current) ? undefined : current;
+    return fleetView(id, tab, rest.filter(Boolean), fresh);
+  }
   $('tabs').hidden = true;
   return home({ fresh });
 }
