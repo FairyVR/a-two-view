@@ -43,3 +43,28 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
+
+  web-container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the homelab image
+        run: docker build -f deploy/homelab/Dockerfile -t a-two-view-web:ci .
+      - name: Check loopback service and authentication
+        run: |
+          key_file="$(mktemp)"
+          printf '%s\n' 'fake.ci.key' > "$key_file"
+          chmod 644 "$key_file"
+          docker run --detach --name a2view-web --network host \
+            --env A2VIEW_ORIGIN=https://lab.example.ts.net:8444 \
+            --env A2VIEW_TAILSCALE_LOGIN=operator@example.test \
+            --env A2VIEW_KEY_FILE=/run/secrets/orion-key \
+            --mount "type=bind,src=$key_file,dst=/run/secrets/orion-key,readonly" \
+            a-two-view-web:ci
+          trap 'docker logs a2view-web; docker rm -f a2view-web; rm -f "$key_file"' EXIT
+          curl --retry 10 --retry-connrefused --fail --silent --show-error \
+            --header 'Host: lab.example.ts.net:8444' \
+            --header 'Tailscale-User-Login: operator@example.test' \
+            http://127.0.0.1:8766/healthz
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --header 'Host: lab.example.ts.net:8444' http://127.0.0.1:8766/)" = 403
