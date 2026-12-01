@@ -201,6 +201,7 @@ async fn pack_file(
         Some("css") => "text/css",
         Some("svg") => "image/svg+xml",
         Some("png") => "image/png",
+        Some("webp") => "image/webp",
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     match tokio::fs::read(path).await {
@@ -400,6 +401,19 @@ mod tests {
                 .await
                 .unwrap()
                 .contains("<head><script src=\"/bridge.js\"></script>")
+        );
+        let logo = client
+            .get(format!("{base}/classic/orion-drift.webp"))
+            .header(header::HOST, authority)
+            .header("tailscale-user-login", login)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(logo.status(), StatusCode::OK);
+        assert_eq!(logo.headers()[header::CONTENT_TYPE], "image/webp");
+        assert_eq!(
+            logo.bytes().await.unwrap().as_ref(),
+            include_bytes!("../../../ui/classic/orion-drift.webp")
         );
         server.abort();
     }
