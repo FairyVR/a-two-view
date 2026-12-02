@@ -21,4 +21,4 @@
 .role-bulk .people-chips button { white-space: normal; overflow-wrap: anywhere; }
 .role-bulk [hidden] { display: none; }
 .role-search { width: 18rem; max-width: 100%; }
-.role-row { cursor: pointer; }
+.role-row, .player-row { cursor: pointer; }
