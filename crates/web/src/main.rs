@@ -11,7 +11,9 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, env, net::Ipv4Addr, path::PathBuf, sync::Arc};
+use tower_http::compression::CompressionLayer;
 
 const PACKS: &[&str] = &[
     "classic",
@@ -91,30 +93,52 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn routes(app: Arc<App>) -> Router {
-    Router::new()
-        .route(
-            "/",
-            get(|| async { Redirect::temporary("/classic/index.html") }),
-        )
+    let static_routes = Router::new()
         .route(
             "/tools",
             get(|| async { html(include_str!("../static/index.html")) }),
         )
         .route(
             "/app.js",
-            get(|| async { asset("text/javascript", include_str!("../static/app.js")) }),
+            get(|headers: HeaderMap| async move {
+                static_asset(
+                    &headers,
+                    "text/javascript",
+                    include_bytes!("../static/app.js").as_slice(),
+                )
+            }),
         )
         .route(
             "/app.css",
-            get(|| async { asset("text/css", include_str!("../static/app.css")) }),
+            get(|headers: HeaderMap| async move {
+                static_asset(
+                    &headers,
+                    "text/css",
+                    include_bytes!("../static/app.css").as_slice(),
+                )
+            }),
         )
         .route(
             "/bridge.js",
-            get(|| async { asset("text/javascript", include_str!("../static/bridge.js")) }),
+            get(|headers: HeaderMap| async move {
+                static_asset(
+                    &headers,
+                    "text/javascript",
+                    include_bytes!("../static/bridge.js").as_slice(),
+                )
+            }),
+        )
+        .route("/{pack}/{*file}", get(pack_file))
+        .layer(CompressionLayer::new());
+
+    Router::new()
+        .merge(static_routes)
+        .route(
+            "/",
+            get(|| async { Redirect::temporary("/classic/index.html") }),
         )
         .route("/api/invoke", post(invoke))
         .route("/healthz", get(|| async { "ok" }))
-        .route("/{pack}/{*file}", get(pack_file))
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(middleware::from_fn_with_state(app.clone(), authorize))
         .with_state(app)
@@ -156,7 +180,9 @@ async fn authorize(State(app): State<Arc<App>>, req: Request, next: Next) -> Res
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers
+        .entry(header::CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static("no-store"));
     headers.insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
@@ -172,9 +198,43 @@ fn asset(kind: &'static str, content: impl Into<Body>) -> Response {
     ([(header::CONTENT_TYPE, kind)], content.into()).into_response()
 }
 
+fn static_asset(
+    headers: &HeaderMap,
+    kind: &'static str,
+    bytes: impl AsRef<[u8]> + Into<Body>,
+) -> Response {
+    let digest = format!("\"{:x}\"", Sha256::digest(bytes.as_ref()));
+    let tag = format!("W/{digest}");
+    let unchanged = headers
+        .get_all(header::IF_NONE_MATCH)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .map(str::trim)
+        .any(|value| value == "*" || value.strip_prefix("W/").unwrap_or(value) == digest);
+    let mut response = if unchanged {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else {
+        asset(kind, bytes)
+    };
+    response.headers_mut().insert(
+        header::ETAG,
+        HeaderValue::from_str(&tag).expect("hex digest is a valid header value"),
+    );
+    response
+        .headers_mut()
+        .insert(header::VARY, HeaderValue::from_static("accept-encoding"));
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-cache"),
+    );
+    response
+}
+
 async fn pack_file(
     State(app): State<Arc<App>>,
     Path((pack, file)): Path<(String, String)>,
+    headers: HeaderMap,
 ) -> Response {
     if !PACKS.contains(&pack.as_str())
         || !file.split('/').all(|part| {
@@ -190,9 +250,11 @@ async fn pack_file(
     let path = app.ui.join(pack).join(&file);
     if file == "index.html" {
         return match tokio::fs::read_to_string(path).await {
-            Ok(page) => {
-                html(page.replacen("<head>", "<head><script src=\"/bridge.js\"></script>", 1))
-            }
+            Ok(page) => html(page.replacen(
+                "<head>",
+                "<head><script defer src=\"/bridge.js\"></script>",
+                1,
+            )),
             Err(_) => StatusCode::NOT_FOUND.into_response(),
         };
     }
@@ -205,7 +267,7 @@ async fn pack_file(
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     match tokio::fs::read(path).await {
-        Ok(bytes) => asset(kind, bytes),
+        Ok(bytes) => static_asset(&headers, kind, bytes),
         Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -369,10 +431,12 @@ mod tests {
         );
         let response = command(json!({"command":"credentials_list"}))
             .header(header::ORIGIN, origin)
+            .header(header::ACCEPT_ENCODING, "gzip")
             .send()
             .await
             .unwrap();
         assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        assert!(!response.headers().contains_key(header::CONTENT_ENCODING));
         assert_eq!(
             response.json::<Value>().await.unwrap(),
             json!([{"id":"server", "label":"Homelab"}])
@@ -396,12 +460,22 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(pack.status(), StatusCode::OK);
+        assert_eq!(pack.headers()[header::CACHE_CONTROL], "no-store");
         assert!(
             pack.text()
                 .await
                 .unwrap()
-                .contains("<head><script src=\"/bridge.js\"></script>")
+                .contains("<head><script defer src=\"/bridge.js\"></script>")
         );
+        let script = client
+            .get(format!("{base}/bridge.js"))
+            .header(header::HOST, authority)
+            .header("tailscale-user-login", login)
+            .header(header::ACCEPT_ENCODING, "gzip")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(script.headers()[header::CONTENT_ENCODING], "gzip");
         let logo = client
             .get(format!("{base}/classic/orion-drift.webp"))
             .header(header::HOST, authority)
@@ -411,6 +485,35 @@ mod tests {
             .unwrap();
         assert_eq!(logo.status(), StatusCode::OK);
         assert_eq!(logo.headers()[header::CONTENT_TYPE], "image/webp");
+        assert_eq!(logo.headers()[header::CACHE_CONTROL], "private, no-cache");
+        let tag = logo.headers()[header::ETAG].to_str().unwrap().to_owned();
+        let conditional = |tag: &str| {
+            client
+                .get(format!("{base}/classic/orion-drift.webp"))
+                .header(header::HOST, authority)
+                .header(header::IF_NONE_MATCH, tag)
+        };
+        let cached = conditional(&tag)
+            .header("tailscale-user-login", login)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(cached.status(), StatusCode::NOT_MODIFIED);
+        assert_eq!(cached.headers()[header::ETAG], tag);
+        assert!(cached.bytes().await.unwrap().is_empty());
+        assert_eq!(
+            conditional(&tag).send().await.unwrap().status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            conditional(r#""stale""#)
+                .header("tailscale-user-login", login)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::OK
+        );
         assert_eq!(
             logo.bytes().await.unwrap().as_ref(),
             include_bytes!("../../../ui/classic/orion-drift.webp")
