@@ -8,7 +8,11 @@ export default async function players(context) {
   if (rest.length) return detail(context);
   let page = 1;
   let ticket = 0;
+  let roleTicket = 0;
   const body = h('div');
+  const roleStatus = h('div', { role: 'status' });
+  const roleFilter = h('select', { class: 'input', disabled: true, onchange: () => { page = 1; load(); } },
+    h('option', { value: '', text: 'All players' }));
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Search for a user...' });
   const amount = h('select', { class: 'input', onchange: () => { page = 1; load(); } },
     ...[16, 32, 64, 128].map((n) => h('option', { value: n, text: n })));
@@ -17,33 +21,68 @@ export default async function players(context) {
   const form = h('form', { class: 'people-search', onsubmit: (event) => {
     event.preventDefault(); query = search.value.trim(); page = 1; load();
   } }, field('Search for a user', search), h('button', { class: 'btn ghost-primary', type: 'submit', text: 'Search' }));
+  async function loadRoles() {
+    const current = ++roleTicket;
+    roleFilter.disabled = true;
+    roleStatus.replaceChildren();
+    try {
+      const data = await api('roles.list', { fleetId });
+      if (!fresh() || current !== roleTicket) return;
+      const selected = roleFilter.value;
+      const roles = list(data?.roles).sort((a, b) => a.role_name.localeCompare(b.role_name));
+      roleFilter.replaceChildren(h('option', { value: '', text: 'All players' }),
+        ...roles.map((role) => h('option', { value: role.role_id, text: role.role_name })));
+      roleFilter.value = roles.some((role) => role.role_id === selected) ? selected : '';
+      if (roleFilter.value !== selected) page = 1;
+    } catch (err) {
+      if (fresh() && current === roleTicket) {
+        roleStatus.replaceChildren(h('p', { text: 'Could not load fleet roles.' }), failure(err));
+      }
+    } finally {
+      if (fresh() && current === roleTicket) roleFilter.disabled = roleFilter.options.length === 1;
+    }
+    return current === roleTicket && fresh();
+  }
   async function load() {
     const current = ++ticket;
+    const roleId = roleFilter.value;
+    const pageSize = Number(amount.value);
     body.replaceChildren(loadingBar('Loading players'));
     try {
-      const data = await api('player.listByFleet', {
-        fleetId, include_roles: true, page_size: Number(amount.value), page, ...(query ? { search_string: query } : {}),
-      });
+      const data = roleId ? await api('roles.members', { fleetId, roleId })
+        : await api('player.listByFleet', {
+          fleetId, include_roles: true, page_size: pageSize, page, ...(query ? { search_string: query } : {}),
+        });
       if (!fresh() || current !== ticket) return;
-      const rows = list(data?.items);
-      body.replaceChildren(...[table(['Name', 'Discord', 'Created', 'Currently Online'], rows.map((player) =>
-        h('tr', {}, h('td', {}, playerLink(base, player)), cell(player.discord_id ?? 'Not Linked'), cell(ago(player.created)),
+      const needle = query.toLowerCase();
+      const matches = roleId ? list(data?.users).filter((player) =>
+        (player.username ?? player.user_id).toLowerCase().includes(needle)) : list(data?.items);
+      const pages = roleId ? Math.max(1, Math.ceil(matches.length / pageSize)) : data?.page?.pages ?? 1;
+      if (roleId) page = Math.min(page, pages);
+      const rows = roleId ? matches.slice((page - 1) * pageSize, page * pageSize) : matches;
+      body.replaceChildren(...[table(['Name', 'Discord', 'Created', 'Currently Online'], rows.map((player) => {
+        const link = playerLink(base, player);
+        return h('tr', { class: 'player-row', onclick: (event) => {
+          if (!event.target.closest('a') && !window.getSelection()?.toString()) location.hash = link.hash;
+        } }, h('td', {}, link), cell(player.discord_id ?? 'Not Linked'), cell(ago(player.created)),
           h('td', {}, Date.now() - parseTime(player.last_login) < 120000
-            ? h('span', { class: 'people-online', text: 'Online' }) : ago(player.last_login))))),
-      h('p', { class: 'people-total', text: `Total ${rows.length}` }),
+            ? h('span', { class: 'people-online', text: 'Online' }) : ago(player.last_login)));
+      })),
+      h('p', { class: 'people-total', text: `Total ${matches.length}` }),
       !rows.length && h('p', { text: 'No players found.' }),
-      pager(page, data?.page?.pages ?? 1, (next) => { page = next; load(); })].filter(Boolean));
+      pager(page, pages, (next) => { page = next; load(); })].filter(Boolean));
     } catch (err) {
       if (fresh() && current === ticket) body.replaceChildren(failure(err));
     }
   }
   show(heading('Players'),
-    h('p', { class: 'people-heading', text: 'This page shows all the players that have visited this fleet.' }),
+    h('p', { class: 'people-heading', text: 'Browse fleet visitors or filter by role to see everyone assigned to that role.' }),
     h('p', { class: 'people-heading' }, 'To see all players with at least one role go to the ',
       h('a', { class: 'anchor', href: `${base}/roles/players`, text: 'Role Players' }), ' page.'),
-    form, h('div', { class: 'toolbar' }, h('span', { class: 'grow' }),
-      button('Add Roles To Players +', () => addPlayersDialog(context)), refreshButton(load)), body,
+    form, h('div', { class: 'toolbar' }, field('Filter by role', roleFilter), h('span', { class: 'grow' }),
+      button('Add Roles To Players +', () => addPlayersDialog(context)), refreshButton(async () => {
+        if (await loadRoles()) load();
+      })), roleStatus, body,
     field('Players per page', amount));
-  await load();
-  if (!fresh()) return;
+  await Promise.all([loadRoles(), load()]);
 }
