@@ -6,12 +6,10 @@
     <title>A-Two-View</title>
     <link rel="icon" href="orion-drift.webp" type="image/webp" />
     <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="stations.css" />
-    <link rel="stylesheet" href="config.css" />
-    <link rel="stylesheet" href="people.css" />
-    <link rel="stylesheet" href="moderation.css" />
-    <link rel="stylesheet" href="events.css" />
-    <link rel="stylesheet" href="desk.css" />
+    <link rel="modulepreload" href="lib.js" />
+    <link rel="modulepreload" href="presets.js" />
+    <link rel="modulepreload" href="pages/home.js" />
+    <link rel="modulepreload" href="pages/overview.js" />
   </head>
   <body>
     <header class="app-bar">
@@ -25,7 +23,7 @@
     </header>
     <nav id="tabs" class="tabs" aria-label="Fleet" hidden></nav>
     <nav id="subtabs" class="tabs" aria-label="Section" hidden></nav>
-    <main id="page"></main>
+    <main id="page"><div class="container"><progress aria-label="Loading dashboard"></progress></div></main>
     <footer class="advanced-footer">
       <button id="advanced-tools" type="button" aria-label="Open advanced tools" title="Open advanced tools">
         <span class="icon i-cog" aria-hidden="true"></span>

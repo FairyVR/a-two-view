@@ -77,6 +77,11 @@ export default async function home({ fresh }) {
       page,
     });
     if (!fresh()) return;
+    pages.replaceWith(pager(page, Number(data?.page?.pages) || 1, (to) => {
+      page = to;
+      rerender();
+    }));
+    loading.remove();
     const fleets = list(data?.items).sort((a, b) => String(a.fleet_name ?? '').localeCompare(String(b.fleet_name ?? '')));
     const makeRow = (item) => {
       const stations = list(item.stations);
@@ -99,7 +104,7 @@ export default async function home({ fresh }) {
     };
     if (!mineOnly) fleets.forEach((_, index) => showRow(index));
     else {
-      status.textContent = 'Checking which fleets this key can open…';
+      if (fleets.length) status.textContent = 'Checking which fleets this key can open…';
       await Promise.all(fleets.map((item, index) => canRead('fleet.get', { fleetId: item.fleet_id }).then((yes) => {
         if (yes && fresh()) showRow(index);
       })));
@@ -107,10 +112,6 @@ export default async function home({ fresh }) {
       status.textContent = '';
     }
     if (!rows.some(Boolean)) status.textContent = mineOnly ? 'This key cannot open any fleet on this page.' : 'No fleets available';
-    pages.replaceWith(pager(page, Number(data?.page?.pages) || 1, (to) => {
-      page = to;
-      rerender();
-    }));
   } catch (err) {
     if (fresh()) status.replaceWith(failure(err));
   } finally {
