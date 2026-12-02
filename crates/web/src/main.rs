@@ -12,7 +12,13 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, env, net::Ipv4Addr, path::PathBuf, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    env,
+    net::Ipv4Addr,
+    path::PathBuf,
+    sync::{Arc, LazyLock},
+};
 use tower_http::compression::CompressionLayer;
 
 const PACKS: &[&str] = &[
@@ -26,6 +32,8 @@ const PACKS: &[&str] = &[
     "fleetsetup",
     "wallboard",
 ];
+static WEB_REGISTRY: LazyLock<String> =
+    LazyLock::new(|| serde_json::to_string(registry()).expect("serializable endpoint registry"));
 const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 struct App {
@@ -126,6 +134,12 @@ fn routes(app: Arc<App>) -> Router {
                     "text/javascript",
                     include_bytes!("../static/bridge.js").as_slice(),
                 )
+            }),
+        )
+        .route(
+            "/registry.json",
+            get(|headers: HeaderMap| async move {
+                static_asset(&headers, "application/json", WEB_REGISTRY.as_bytes())
             }),
         )
         .route("/{pack}/{*file}", get(pack_file))
@@ -476,6 +490,22 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(script.headers()[header::CONTENT_ENCODING], "gzip");
+        let registry_response = client
+            .get(format!("{base}/registry.json"))
+            .header(header::HOST, authority)
+            .header("tailscale-user-login", login)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            registry_response.headers()[header::CACHE_CONTROL],
+            "private, no-cache"
+        );
+        assert_eq!(
+            registry_response.json::<Value>().await.unwrap(),
+            json!(registry())
+        );
+
         let logo = client
             .get(format!("{base}/classic/orion-drift.webp"))
             .header(header::HOST, authority)
