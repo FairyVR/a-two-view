@@ -39,3 +39,48 @@ For Homepage, add the following group or the tile under an existing group in `~/
 Open the tile from Homepage to verify navigation. Homepage health probes lack the user's Serve identity, so omit a monitor on this tile.
 
 To roll back, remove the Homepage tile, run `tailscale serve --https=8444 off` and stop this stack with `docker compose down`. Preserve the protected key file if you plan to redeploy. Updating the source and rebuilding the Compose image updates the web app. Classic’s **Settings** shows whether Additional options is enabled. To show the protected fleet and station operations, set `A2VIEW_ADDITIONAL_OPTIONS=true` in the stack’s `.env` and run `docker compose up -d` to recreate the service.
+
+## Update an existing deployment
+
+Build from the merged `main` revision. Update the checkout configured by
+`A2VIEW_SOURCE_DIR`, or unpack a Git archive of that revision if the build context is
+a source snapshot. Run Compose from the stack directory so it keeps using the
+existing `.env` and `orion.secret`. The update does not require changing the
+Tailscale Serve mapping.
+
+```sh
+docker compose config --quiet
+docker compose build a-two-view
+docker compose up -d --no-build a-two-view
+docker compose ps
+docker compose logs --tail=20 a-two-view
+```
+
+The running container serves traffic during the build. Compose recreates it at
+the `up` step. Keep the previous image tagged until the new release is checked.
+If the new container fails, retag the previous image as `a-two-view-web:local`
+and run the same `up -d --no-build` command.
+
+## Load behavior and checks
+
+Classic shows a loading indicator while it starts. It fetches the main modules
+early, loads section styles and the custom preset editor on demand, and fetches
+a fleet's details alongside its selected page assets. On the fleet list, the
+pager becomes usable when the list arrives and authorized rows appear as their
+permission checks finish. The Classic icon is sized for the header and favicon.
+
+The web server negotiates gzip for eligible static responses, including HTML,
+scripts, styles and the endpoint registry. Static assets and the registry can
+be stored in the browser's private cache. The server checks access before
+returning a `304 Not Modified` for a matching ETag. HTML and live API responses
+use `Cache-Control: no-store`. The endpoint registry describes how to call
+Orion Drift and contains no credentials or live fleet data.
+
+After deployment, open Classic from the allowed tailnet account, wait for the
+fleet list, and open a fleet and station. In browser developer tools, `bridge.js`,
+`classic/main.js`, and `registry.json` should show gzip on a fresh request. A
+normal repeat visit can reuse static assets after validation. Use a fresh profile
+or the developer tools' cache toggle when checking a cold load. On a slow run,
+check whether static requests or `/api/invoke` calls occupy the timeline.
+`/api/invoke` includes the server's wait for live Orion Drift data. You can
+bookmark `/classic/index.html` to skip the redirect from `/`.

@@ -42,6 +42,11 @@
   }
   async function invoke(command, args, signal) {
     switch (command) {
+      case 'registry_list': {
+        const response = await fetch('/registry.json', { signal });
+        if (!response.ok) throw `Request failed (HTTP ${response.status}).`;
+        return response.json();
+      }
       case 'settings_get': return { ...(await request('web_settings')), uiPack: current };
       case 'ui_packs_list': return Object.entries(packs).map(([id, name]) => ({ id, name, description: '', contract: 1 }));
       case 'settings_update': location.assign(packUrl(args?.patch?.uiPack)); return;

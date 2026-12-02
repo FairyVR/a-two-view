@@ -48,5 +48,8 @@ by the server from allowed HTTPS image hosts without the API key.
 
 Tailscale Serve forwards the signed-in user's login to the service for access control.
 The browser stores pack preferences, saved templates, and the latest bulk revert
-snapshot for this origin. Clear the site's browser storage to remove them. The service
+snapshot for this origin. Clear the site's browser storage to remove them. The browser
+can also cache static interface assets such as scripts, styles and icons. The server
+checks access before allowing the browser to reuse them. HTML and live API responses
+are sent with a no-store policy. The service
 keeps the active key and logo cache in memory and has no database or analytics.
