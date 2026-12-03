@@ -1,5 +1,6 @@
 import { ago, api, failure, h, list, loadingBar, pager, parseTime, refreshButton, show } from '../lib.js';
 import detail from './player-detail.js';
+import { indexPlayerRoles } from './player-role-index.js';
 import { addPlayersDialog } from './role-players.js';
 import { button, cell, field, heading, playerLink, table } from './player-ui.js';
 
@@ -9,6 +10,7 @@ export default async function players(context) {
   let page = 1;
   let ticket = 0;
   let roleTicket = 0;
+  let indexedRoles;
   const body = h('div');
   const roleStatus = h('div', { role: 'status' });
   const roleFilter = h('select', { class: 'input', disabled: true, onchange: () => { page = 1; load(); } },
@@ -21,6 +23,35 @@ export default async function players(context) {
   const form = h('form', { class: 'people-search', onsubmit: (event) => {
     event.preventDefault(); query = search.value.trim(); page = 1; load();
   } }, field('Search for a user', search), h('button', { class: 'btn ghost-primary', type: 'submit', text: 'Search' }));
+  function showRoles(roles) {
+    const selected = roleFilter.value;
+    roleFilter.replaceChildren(h('option', { value: '', text: 'All players' }),
+      ...roles.sort((a, b) => a.role_name.localeCompare(b.role_name))
+        .map((role) => h('option', { value: role.role_id, text: role.role_name })));
+    roleFilter.value = roles.some((role) => role.role_id === selected) ? selected : '';
+    if (roleFilter.value !== selected) page = 1;
+    roleFilter.disabled = roles.length === 0;
+  }
+  async function buildRoleIndex() {
+    const current = ++roleTicket;
+    const active = () => fresh() && current === roleTicket;
+    roleStatus.replaceChildren(loadingBar('Reading player roles'));
+    try {
+      const roles = await indexPlayerRoles(fleetId, active, (page, pages) => {
+        roleStatus.replaceChildren(loadingBar(`Indexed player pages ${page} of ${pages}`));
+      });
+      if (!active()) return;
+      indexedRoles = roles;
+      showRoles([...roles.values()]);
+      roleStatus.replaceChildren(h('p', { text: roles.size
+        ? 'Indexed roles cover players who have visited this fleet.'
+        : 'No role assignments were found among fleet visitors.' }));
+      load();
+    } catch (err) {
+      if (active()) roleStatus.replaceChildren(h('p', { text: 'Could not index player roles.' }), failure(err),
+        button('Retry player role index', buildRoleIndex));
+    }
+  }
   async function loadRoles() {
     const current = ++roleTicket;
     roleFilter.disabled = true;
@@ -28,15 +59,14 @@ export default async function players(context) {
     try {
       const data = await api('roles.list', { fleetId });
       if (!fresh() || current !== roleTicket) return;
-      const selected = roleFilter.value;
-      const roles = list(data?.roles).sort((a, b) => a.role_name.localeCompare(b.role_name));
-      roleFilter.replaceChildren(h('option', { value: '', text: 'All players' }),
-        ...roles.map((role) => h('option', { value: role.role_id, text: role.role_name })));
-      roleFilter.value = roles.some((role) => role.role_id === selected) ? selected : '';
-      if (roleFilter.value !== selected) page = 1;
+      indexedRoles = undefined;
+      showRoles(list(data?.roles));
     } catch (err) {
       if (fresh() && current === roleTicket) {
-        roleStatus.replaceChildren(h('p', { text: 'Could not load fleet roles.' }), failure(err));
+        indexedRoles = undefined;
+        showRoles([]);
+        roleStatus.replaceChildren(h('p', { text: 'Could not load fleet roles.' }), failure(err),
+          button('Index roles from players', buildRoleIndex));
       }
     } finally {
       if (fresh() && current === roleTicket) roleFilter.disabled = roleFilter.options.length === 1;
@@ -49,7 +79,9 @@ export default async function players(context) {
     const pageSize = Number(amount.value);
     body.replaceChildren(loadingBar('Loading players'));
     try {
-      const data = roleId ? await api('roles.members', { fleetId, roleId })
+      const data = roleId ? (indexedRoles
+        ? { users: [...indexedRoles.get(roleId).members.values()] }
+        : await api('roles.members', { fleetId, roleId }))
         : await api('player.listByFleet', {
           fleetId, include_roles: true, page_size: pageSize, page, ...(query ? { search_string: query } : {}),
         });
@@ -81,6 +113,10 @@ export default async function players(context) {
       h('a', { class: 'anchor', href: `${base}/roles/players`, text: 'Role Players' }), ' page.'),
     form, h('div', { class: 'toolbar' }, field('Filter by role', roleFilter), h('span', { class: 'grow' }),
       button('Add Roles To Players +', () => addPlayersDialog(context)), refreshButton(async () => {
+        if (indexedRoles) {
+          await buildRoleIndex();
+          return;
+        }
         if (await loadRoles()) load();
       })), roleStatus, body,
     field('Players per page', amount));
