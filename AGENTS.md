@@ -17,15 +17,15 @@ It succeeds [fleetview](https://github.com/FairyVR/fleetview) (Electron).
   fleetview's UI: reuse its API knowledge, not its look.
 - The app can also open the real dashboard site in a window.
 - Targets Windows, macOS and Linux. Building the shell on Linux needs
-  `libwebkit2gtk-4.1-dev`. Only Linux has been built and run so far. Installers for all three
-  come from the manual `Build installers` workflow (`.github/workflows/build.yml`).
+  `libwebkit2gtk-4.1-dev`. Only Linux has been run so far. Installers for all three
+  come from the `Build installers` workflow (`.github/workflows/build.yml`), run by hand or by a `v*` tag.
 
 Status: the shell (`crates/app`) and the packs work: `classic`, `explorer`, and the task packs
 `modbench`, `roster`, `stationcontrol`, `pocket`, `bulktools`, `fleetsetup`, plus the `wallboard` display (catalogue and
 backlog: `A2-View-Vault/Design/UI Packs.md`). `classic`
 has every fleet and station page of the official dashboard (list in
 `A2-View-Vault/Design/Dashboard Reference.md`); only the account and global admin pages are not
-built. None of it has been tried with a real API key yet.
+built. The desktop app has been tried on Linux with a real API key.
 
 ## The API (do not re-derive)
 

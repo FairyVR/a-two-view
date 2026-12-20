@@ -4,9 +4,27 @@ A Rust desktop client for **Orion Drift (A2)** fleets and stations: a faster, fa
 customizable alternative to the official dashboard. Successor to
 [fleetview](https://github.com/FairyVR/fleetview).
 
-> **Status: early.** The window, key storage, API calls and UI switching work. The default
-> UI has every fleet and station page of the official dashboard; only the account and global
-> admin pages are not built. None of it has been tried with a real API key yet.
+> **Status: early.** The desktop app has been tried on Linux with a real API key. The
+> default UI has every fleet and station page of the official dashboard; only the account and
+> global admin pages are not built.
+
+> A-Two-View is an unofficial, fan-made tool. It is not made, endorsed or supported by
+> Another Axiom. Orion Drift and its art are Another Axiom's and are used with permission.
+
+## Install
+
+Download the installer for your computer from the
+[latest release](https://github.com/FairyVR/a-two-view/releases/latest):
+
+| System | File | First launch |
+| --- | --- | --- |
+| Windows | `.exe` | SmartScreen warns: More info > Run anyway |
+| macOS (Apple Silicon) | `.dmg` | Right-click the app > Open |
+| Linux | `.AppImage` (or `.deb`) | `chmod +x` the AppImage, then run it |
+
+The installers are not code-signed yet, hence the warnings. Open Settings > API keys and
+add your own Orion Drift API key. It stays in your system keyring and is only sent to Orion
+Drift's API (see [Your data](#your-data)).
 
 ## Browser and homelab
 
@@ -78,11 +96,12 @@ Keys stay in your system keyring, settings stay on your computer, and your key i
 ever sent to Orion Drift's API. Details: [PRIVACY.md](PRIVACY.md), also shown in the app
 under Settings > Your data.
 
-## Installers for Windows, macOS and Linux
+## Building installers
 
-GitHub > Actions > **Build installers** > Run workflow. It builds a Windows installer (`.exe`),
-a macOS app and disk image (`.dmg`) and Linux packages (`.deb`, `.AppImage`), and keeps them
-as downloadable artifacts of that run, visible only to people with access to this repository.
+GitHub > Actions > **Build installers** > Run workflow builds a Windows installer (`.exe`), a
+macOS disk image (`.dmg`, Apple Silicon) and Linux packages (`.deb`, `.AppImage`) and keeps
+them as artifacts of that run.
 
-They are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn the first time
-(Windows: More info > Run anyway; macOS: right-click the app > Open).
+To release, push a version tag that matches `version` in `Cargo.toml`
+(`git tag v0.1.0 && git push origin v0.1.0`). The same workflow attaches the installers to a
+draft release; check it on the Releases page and press Publish.
